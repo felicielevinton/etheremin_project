@@ -160,7 +160,7 @@ class BoutSourceCompatibilityTests(unittest.TestCase):
             validate_bout_sources(self.directory, self.hashes)
 
     def test_notebook_constant_controls_detection_and_saved_parameters(self):
-        notebook = json.loads(Path(__file__).with_name("analyse_movement_bouts.ipynb").read_text(encoding="utf-8"))
+        notebook = json.loads((Path(__file__).resolve().parents[1] / "01-quantifying-movement-bouts" / "analyse_movement_bouts.ipynb").read_text(encoding="utf-8"))
         speed = np.r_[np.zeros(240), np.full(50, 2.), np.full(50, 20.),
                       np.full(200, 2.), np.zeros(240)]
         namespace = {
@@ -170,6 +170,7 @@ class BoutSourceCompatibilityTests(unittest.TestCase):
                                        "Condition": np.zeros(len(speed))})],
             "session_info": pd.DataFrame({"animal": ["test"], "headstage": [0], "session": [2]}),
             "data_dir": self.directory,
+            "repo_dir": Path(__file__).resolve().parents[2],
             "display": lambda *args: None,
         }
         exec("".join(notebook["cells"][5]["source"]), namespace)

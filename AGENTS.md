@@ -1,8 +1,30 @@
 # eTheremin project context
 
+## Notebook organization (December 2026)
+
+- Start at `movement_bouts/README.md` for the linked notebook inventory, prerequisites,
+  outputs, run order and planned work. The repository `README.md` links there.
+- Notebooks live in `movement_bouts/01-quantifying-movement-bouts/`,
+  `movement_bouts/02-session-wise-analyses/`, or `movement_bouts/03-pooled-bouts-analyses/`.
+  Shared Python helpers and tests live in `movement_bouts/00-utils/`;
+  the index and `ANALYSIS_DATA_FORMAT.md` remain in `movement_bouts/`.
+- Use `.venv/Scripts/python.exe` from the repo. Notebook setup supports kernel working
+  directories at the workspace, repo, movement_bouts or numbered notebook folders.
+  Notebook setup locates `movement_bouts/00-utils/` and adds it to `sys.path`
+  before importing helpers. Keep module names (`utils`, `evaluation`, etc.)
+  unchanged for saved-model compatibility. Restart old kernels after the move.
+  Add setup before imports when creating a notebook; do not rely on `../../data`.
+- The reorganization preserves notebook cell order, settings and saved outputs,
+  and keeps all original/derived data in the workspace `data/` directory.
+- Bout matching in folder 01 and pseudopopulation decoding in folder 03 are planned,
+  not implemented. Existing pooled PSTHs average each neuron's own-session bouts
+  first and then weight recorded neurons equally; they do not construct pseudobouts.
+- Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
+  Tests that execute notebook cells must use the new paths.
+
 ## Focused UMAP comparison
 
-- `movement_bouts/premotor_umap.ipynb` compares one session's all-neuron raw and
+- `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and
   baseline-subtracted rates in four independent 3D UMAP panels: tracking/playback
   columns, activity-mode rows. Two independent figures reuse identical embeddings:
   initial-position colors (fixed global scale) and initial-direction colors
@@ -72,8 +94,8 @@ describe inspected data and should not be assumed to apply to every animal or se
   Dependencies are managed with uv. The Windows interpreter is `.venv/Scripts/python.exe`.
 - `felicie/load_data.ipynb` and `felicie/utils_load_data.py` are Felicie's original material.
 - `notebooks/explore_data.ipynb` contains the user's exploration and event-response analyses.
-- `movement_bouts/analyse_movement_bouts.ipynb` contains the movement-bout analysis.
-- `movement_bouts/perimotor_psth.ipynb` browses single-neuron onset-aligned PSTHs
+- `movement_bouts/01-quantifying-movement-bouts/analyse_movement_bouts.ipynb` contains the movement-bout analysis.
+- `movement_bouts/03-pooled-bouts-analyses/perimotor_psth.ipynb` browses single-neuron onset-aligned PSTHs
   and tracking/playback rasters, using `psth.py`. It reads original recordings
   with saved movement onsets; extracts [-1.2, +1) s and displays [-0.5, +0.5) s.
   Subtract each bout/neuron's raw mean rate in [-1, -0.7) s, then smooth each
@@ -104,7 +126,7 @@ describe inspected data and should not be assumed to apply to every animal or se
 
 ## Neuron-type PCA notebook
 
-- `movement_bouts/neuron_type_pca.ipynb` reuses the wider premotor extraction and
+- `movement_bouts/02-session-wise-analyses/neuron_type_pca.ipynb` reuses the wider premotor extraction and
   the existing PCA/viewer/evaluation helpers. Its settings cell selects Motor,
   Sensory, Sensorimotor or None, `MIN_NEURONS` (default 5), and `ACTIVITY_MODE`
   (`raw` or `baseline_subtracted`; inspect the current settings). Analysis [-0.5, 0)
@@ -128,12 +150,12 @@ describe inspected data and should not be assumed to apply to every animal or se
   runs. PCA bundles save exact selected IDs, eligibility, classification SHA-256,
   extraction provenance and preprocessing settings. Recoloring uses saved results.
   Change the settings and rerun below them to refit; tests in
-  `movement_bouts/test_neuron_type_pca.py` check matching, cutoffs, neuron selection
+  `movement_bouts/00-utils/test_neuron_type_pca.py` check matching, cutoffs, neuron selection
   before PCA, and both activity modes using the notebook's actual code cells.
 
 ## Neuron-group comparison notebook
 
-- `movement_bouts/neuron_group_comparison.ipynb` is the standalone matched
+- `movement_bouts/02-session-wise-analyses/neuron_group_comparison.ipynb` is the standalone matched
   comparison of Motor, Sensory, Sensorimotor, None and All neurons, moved out of
   the single-type PCA notebook. It has its own input loading and preprocessing
   settings; it does not require an existing single-type PCA cache or kernel state.
@@ -249,14 +271,15 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 - Save derived tables in the workspace's `data/derived/movement_bouts/` directory,
   which is `../data/derived/movement_bouts/` from the repository root and
-  `../../data/derived/movement_bouts/` from `movement_bouts/`.
-- `movement_bouts/analyse_movement_bouts.ipynb` loads all AC feature collections,
-  calls `detect_movement_bouts()` from the adjacent `utils.py`, and exports the tables
+  `../../../data/derived/movement_bouts/` from the numbered notebook folders.
+  Notebook setup resolves the workspace data directory without depending on this relative path.
+- `movement_bouts/01-quantifying-movement-bouts/analyse_movement_bouts.ipynb` loads all AC feature collections,
+  calls `detect_movement_bouts()` from the shared `movement_bouts/00-utils/utils.py`, and exports the tables
   in its save cell immediately after detection. Rerun detection and saving together
   when changing extraction parameters.
-- `movement_bouts/analyse_neuronal_activity.ipynb` reloads these derived tables for
-  subsequent neural analysis. Run both notebooks with `movement_bouts/` as the kernel's
-  working directory so helpers can be imported directly from `utils`.
+- `movement_bouts/02-session-wise-analyses/analyse_neuronal_activity.ipynb` reloads these derived tables for
+  subsequent neural analysis. Notebook setup locates the repository and shared helpers
+  from the workspace, repository, or nested notebook directory; use the repo `.venv` kernel.
 - The user prefers pickle for lab-wide readability. Save DataFrames with
   `DataFrame.to_pickle()` and reload with `pd.read_pickle()`. Parameters use JSON.
 
@@ -302,10 +325,10 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 ## Derived premotor neuronal data
 
-- `movement_bouts/utils.py` provides `extract_premotor_bouts()` for one session
+- `movement_bouts/00-utils/utils.py` provides `extract_premotor_bouts()` for one session
   and `extract_all_premotor_bouts()` to load collections once and process their
   sessions individually. Pass `session_info.loc[[idx]]` to the latter for one session.
-- `movement_bouts/analyse_neuronal_activity.ipynb` saves wider raw counts in
+- `movement_bouts/02-session-wise-analyses/analyse_neuronal_activity.ipynb` saves wider raw counts in
   `../data/derived/premotor_activity/extracted_-1.2_0/` relative to the repository
   root. The extraction interval is configurable; always read its saved metadata.
 - `neuronal_bouts.pkl` has one `spike_counts` column. Its index is the original
@@ -330,7 +353,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   initially [-0.5, 0), rather than the whole saved array. Five windows give 100 ms,
   two give 250 ms, one gives 500 ms. Sum counts in each window
   and divide by its duration for spikes/s; retain the original-resolution counts.
-- `prepare_pca_input()` in `movement_bouts/utils.py` selects one session, averages
+- `prepare_pca_input()` in `movement_bouts/00-utils/utils.py` selects one session, averages
   its analysis-window counts, and returns two aligned in-memory DataFrames: `pca_input` (observations
   by neurons, in spikes/s) and `pca_labels` (original bout metadata plus `bin_number`
   and `bin_end_s`). Both use `(bout_id, bin_start_s)` as their index. Rows follow
@@ -430,7 +453,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 - `movement_bouts/ANALYSIS_DATA_FORMAT.md` documents the common observation format
   for neuronal responses, PCA, future UMAP analyses and metrics. Read it before
   adding representations or evaluation functions.
-- Evaluation helpers belong in `movement_bouts/evaluation.py`, separate from
+- Evaluation helpers belong in `movement_bouts/00-utils/evaluation.py`, separate from
   extraction, model fitting and plotting in `utils.py`. The new module currently
   provides `validate_data_labels()`, `fit_label_regression()`, and
   `plot_label_regression()`. Silhouette and randomization remain to be added.
@@ -452,7 +475,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   and indexed observed/fitted/residual values. Exclude only missing/nonfinite target
   rows; reject insufficient/constant/nonnumeric targets. No held-out evaluation,
   scaling, PCA refitting or randomization. Plotting is separate. Unit checks live
-  in `movement_bouts/test_evaluation.py` and run with unittest discovery.
+  in `movement_bouts/00-utils/test_evaluation.py` and run with unittest discovery.
 
 - Section 16 repeats section 15 regression with `final_position`, reusing the
   session, PC selection and window settings. Starting-position results remain
@@ -544,7 +567,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 ## Neuron-type composition by animal/headstage
 
-- `movement_bouts/neuron_type_composition.ipynb` is a standalone count audit for
+- `movement_bouts/02-session-wise-analyses/neuron_type_composition.ipynb` is a standalone count audit for
   the saved PCA/UMAP session scope. Load only session_info, saved neuron-axis IDs,
   extraction parameters and df_clus_encoding_phd.pkl; verify session-table hash.
   No spike arrays, embeddings or evaluations are fitted or changed.
@@ -568,7 +591,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 ## UMAP starting-position scores versus cell composition
 
-- `movement_bouts/umap_cell_composition.ipynb` independently loads explicit
+- `movement_bouts/02-session-wise-analyses/umap_cell_composition.ipynb` independently loads explicit
   composition.pkl and UMAP-overall run paths; never choose the latest silently.
   Reuse saved UMAP initial-position pooled evaluations, validate target, coordinates,
   all-neuron scope, session/source identity and exact fitted neuron membership.
@@ -600,7 +623,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 ## Onset-aligned PC score time courses
 
-- `movement_bouts/principal_component_psth.ipynb` plots PC1-3 for one session,
+- `movement_bouts/02-session-wise-analyses/principal_component_psth.ipynb` plots PC1-3 for one session,
   with raw/corrected rows, tracking red and playback black, mean +/- SEM across
   complete bouts. The user explicitly chose shared TRACKING PCA axes for both
   conditions. Use fixed saved tracking loadings AND training mean; never refit
@@ -654,7 +677,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   All plots remain movement-onset aligned; labels follow the selection and
   binned_summary records group_feature. Rerun below constants after changing it.
 
-- `movement_bouts/early_speed_population_psth.ipynb` is a simple standalone
+- `movement_bouts/03-pooled-bouts-analyses/early_speed_population_psth.ipynb` is a simple standalone
   movement-onset population PSTH using all saved sessions by default, with separate
   tracking/playback panels. Groups: [0,.5), [.5,1), [1,1.5), [1.5,2), [2,3),
   [3,4), [4,6), [6,10), [10,infinity)
@@ -687,7 +710,7 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
 
 ## Overall movement-bout characterisation
 
-- `movement_bouts/movement_bout_characterisation.ipynb` independently reads saved
+- `movement_bouts/01-quantifying-movement-bouts/movement_bout_characterisation.ipynb` independently reads saved
   bout/session tables and detection parameters, without original recordings or neural data.
   Default: one entry per animal/session, preferring hs0 and retaining hs1-only sessions,
   matching the movement-bout heatmaps. Paired headstage recording IDs were verified to
