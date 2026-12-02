@@ -16,7 +16,7 @@ from utils import prepare_pca_input, fit_pca_by_condition
 
 CELL_SOURCES = [
     ''.join(cell['source'])
-    for cell in json.loads(Path(__file__).with_name('neuron_type_pca.ipynb').read_text(encoding='utf-8'))['cells']
+    for cell in json.loads((Path(__file__).resolve().parents[1] / '02-session-wise-analyses' / 'neuron_type_pca.ipynb').read_text(encoding='utf-8'))['cells']
     if cell['cell_type'] == 'code'
 ]
 

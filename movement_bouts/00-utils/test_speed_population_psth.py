@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 
-NOTEBOOK = json.loads(Path(__file__).with_name('early_speed_population_psth.ipynb').read_text(encoding='utf-8'))
+NOTEBOOK = json.loads((Path(__file__).resolve().parents[1] / '03-pooled-bouts-analyses' / 'early_speed_population_psth.ipynb').read_text(encoding='utf-8'))
 SOURCES = [''.join(c['source']) for c in NOTEBOOK['cells'] if c['cell_type'] == 'code']
 
 

@@ -1,5 +1,9 @@
 # Shared format for neuronal data, PCA, UMAP and evaluation
 
+See the [notebook index](README.md) for analysis entry points and prerequisites.
+Shared Python helpers and their tests live in [00-utils/](00-utils/); notebook
+setup adds that directory to the import path before importing the modules.
+
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and
 `labels`. The current notebook calls the neuronal input pair `pca_input` and
 `pca_labels`; the names can change without changing the format.
@@ -187,7 +191,7 @@ extraction settings, including its baseline, rather than current notebook consta
 
 ## Neuron-type subset runs
 
-`neuron_type_pca.ipynb` keeps this same observation/model/evaluation format.
+[neuron_type_pca.ipynb](02-session-wise-analyses/neuron_type_pca.ipynb) keeps this same observation/model/evaluation format.
 After `prepare_pca_input`, it selects neuron columns by exact classification IDs
 before fitting. Its default Sensorimotor selection requires at least five matching
 neurons per session; the type, cutoff, activity mode, analysis and baseline windows
@@ -205,10 +209,10 @@ position regression has an optional strict absolute-displacement cutoff.
 
 ### Matched comparisons between neuron populations
 
-`neuron_group_comparison.ipynb` independently loads the source tables and fits
+[neuron_group_comparison.ipynb](02-session-wise-analyses/neuron_group_comparison.ipynb) independently loads the source tables and fits
 each type and the full original neuron set using identical preprocessing and
 observation rows. Its own settings control type groups, cutoff and activity mode;
-no single-type PCA run is required. `neuron_type_pca.ipynb` links to this notebook.
+no single-type PCA run is required. [neuron_type_pca.ipynb](02-session-wise-analyses/neuron_type_pca.ipynb) links to this notebook.
 All neurons includes units without a type label. Type eligibility uses the chosen
 minimum neuron count; full-session references need the requested PC dimensions.
 Each population retains the standard PCA/evaluation bundle structure.
@@ -315,7 +319,7 @@ The returned bundle has three parts:
 - `settings`: target, feature columns, cutoff, `window_mode="pooled"`, source PCA
   settings and representation basis.
 
-Sections 23-25 of `analyse_neuronal_activity.ipynb` apply this to
+Sections 23-25 of [analyse_neuronal_activity.ipynb](02-session-wise-analyses/analyse_neuronal_activity.ipynb) apply this to
 `early_mean_speed` and `peak_speed`. Run section 1 followed by those sections to
 reuse the chosen saved PCA, with selectable `SPEED_REGRESSION_COLUMNS` (PC1-PC3)
 and `SPEED_REGRESSION_SCORE` (adjusted R2 by default). No displacement filter is
@@ -384,7 +388,7 @@ occurs in either plotting helper.
 
 ## Focused raw/baseline UMAP comparison
 
-`premotor_umap.ipynb` prepares the same neural-rate/label pairs with
+[premotor_umap.ipynb](02-session-wise-analyses/premotor_umap.ipynb) prepares the same neural-rate/label pairs with
 `prepare_pca_input`, using five windows over [-0.5, 0) s and a [-1, -0.7) s
 baseline. All recorded neuron columns retain their original order. Separate
 3D UMAPs are fitted per condition and activity mode, without z-scoring,
@@ -406,7 +410,7 @@ not cross-condition distances or independent observations across bout windows.
 
 ### Overall UMAP evaluations
 
-The overall section of `premotor_umap.ipynb` fits each saved session's two
+The overall section of [premotor_umap.ipynb](02-session-wise-analyses/premotor_umap.ipynb) fits each saved session's two
 conditions separately for both raw and baseline-subtracted activity. Default
 scope is all sessions; `OVERALL_SESSION_INDICES` can select a subset. Each mode
 uses the existing `sessions[idx][condition]` evaluation interface with labeled
@@ -443,7 +447,7 @@ coordinates, preserving their existing preference for one headstage per recordin
 
 ## Session-level cell composition and UMAP score associations
 
-`umap_cell_composition.ipynb` joins the composition audit to saved UMAP
+[umap_cell_composition.ipynb](02-session-wise-analyses/umap_cell_composition.ipynb) joins the composition audit to saved UMAP
 initial-position regression scores on original `idx`. The `session_scores`
 table is indexed by (activity_mode, idx, condition), with membership and source
 checks, counts, classified-unit fractions, classification coverage, source
@@ -470,7 +474,7 @@ not causal effects or significance across independent animals.
 
 ## Onset-aligned PC time courses
 
-`principal_component_psth.ipynb` and `pc_psth.py` reuse each activity mode's
+[principal_component_psth.ipynb](02-session-wise-analyses/principal_component_psth.ipynb) and `pc_psth.py` reuse each activity mode's
 saved tracking PCA. Both conditions use its mean and loadings; exact original
 recording neuron IDs/order are required. Raw/corrected modes use their own
 saved bases, whose component identities and signs need not agree. Do not pool

@@ -1,0 +1,169 @@
+# Movement-bout notebook index
+
+This is the starting point for the movement-bout analyses. The numbered folders
+group notebooks by the question they answer; they are not instructions to rerun
+every notebook in order. All 11 notebooks below already exist. Planned work is
+listed separately at the end.
+
+## Returning to the project
+
+1. Select the repository's `.venv/Scripts/python.exe` notebook kernel.
+2. Start with **movement_bout_characterisation** to review the saved movements,
+   coverage and behavioral distributions.
+3. Use **early_speed_population_psth** for the pooled speed-response figures,
+   **perimotor_psth** to inspect individual neurons, or the session-wise PCA/UMAP
+   notebooks for representations and descriptive prediction scores.
+4. Read the selected notebook's settings before running it. Some notebooks fit
+   models or save results; use existing saved inputs where the notebook allows it.
+   Saved figures in notebooks reflect their last execution, not necessarily the
+   current input files or a newly selected setting.
+
+Setup works with the kernel directory at the workspace, repository,
+`movement_bouts/`, or any of the three numbered notebook folders. Run setup first
+in a fresh kernel. Shared helpers live in `movement_bouts/00-utils/`; the setup
+cell adds that directory to the import path where needed. Restart an existing
+notebook kernel after the move before rerunning setup.
+
+## 00 — Shared utilities
+
+[00-utils/](00-utils/) holds the shared Python helpers and their existing tests.
+The notebook folders contain analysis notebooks; the utilities are imported by
+their setup cells. See [Shared code and verification](#shared-code-and-verification)
+for the module inventory and test command.
+
+## 01 — Quantifying movement bouts
+
+Behavioral definitions, detection and characterization, before choosing neural
+analysis or matching strategies.
+
+| Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
+| --- | --- | --- | --- |
+| [analyse_movement_bouts.ipynb](01-quantifying-movement-bouts/analyse_movement_bouts.ipynb) | Detect movement/immobility bouts; inspect onsets, starting positions and directions. Adds early mean/peak speed and peak latency. | Original AC behavioral feature collections. Check detection settings before rerunning. | Reference bout and session tables plus detection parameters in `data/derived/movement_bouts/`; replaced source versions are archived. |
+| [movement_bout_characterisation.ipynb](01-quantifying-movement-bouts/movement_bout_characterisation.ipynb) | Describe whole-bout speed, duration, path length, endpoints, coverage, extremes and hypothetical filters. | Saved bout/session tables and parameters. Defaults to one headstage per animal/session, preferring hs0. | Figures, tables and provenance under `data/derived/movement_bouts/characterisation/` when `SAVE_FIGURES=True`. |
+
+The characterisation notebook's `mean_speed` describes the **whole bout**.
+The speed-group PSTHs use a selectable **early** feature; the saved early cap
+defaults to 1 s, ending earlier at qualifying immobility.
+
+## 02 — Session-wise analyses
+
+Neural models are fitted separately within each session and condition. This
+folder also includes comparisons across session-level results and neuron-type
+composition audits. Here, "all windows pooled" means pooling time windows
+**within a session**, not assembling neurons from different sessions.
+
+| Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
+| --- | --- | --- | --- |
+| [analyse_neuronal_activity.ipynb](02-session-wise-analyses/analyse_neuronal_activity.ipynb) | Main premotor workflow: extract counts, fit/browse all-neuron PCA, project playback onto tracking axes, and relate PCs to position, direction and early/peak speed. | Saved bout/session tables. Original counts are needed for extraction; subsequent analyses reuse the saved extraction. | `data/derived/premotor_activity/extracted_-1.2_0/` and setting-specific PCA/evaluation bundles and figures under `runs/analysis_.../`. |
+| [premotor_umap.ipynb](02-session-wise-analyses/premotor_umap.ipynb) | Compare raw/corrected UMAPs; browse position/direction; evaluate each session's coordinates. | Saved premotor extraction, current bout labels and matching source metadata. | UMAP models, coordinates, HTML/PNG figures and evaluations under `data/derived/premotor_activity/runs/umap_.../`. |
+| [neuron_type_pca.ipynb](02-session-wise-analyses/neuron_type_pca.ipynb) | PCA and position/direction evaluations for one chosen neuron type, with a minimum-unit cutoff. | Saved premotor extraction plus `df_clus_encoding_phd.pkl`; exact neuron IDs must match. | Separate `runs/neuron_type_.../` models, membership, evaluations and figures. |
+| [neuron_group_comparison.ipynb](02-session-wise-analyses/neuron_group_comparison.ipynb) | Compare neuron-type PCA scores with the full population and other types on matched sessions. | Saved extraction and classifications. Fits independently of the single-type notebook. | Separate `runs/neuron_group_comparison_.../` bundles, matched tables and figures. |
+| [principal_component_psth.ipynb](02-session-wise-analyses/principal_component_psth.ipynb) | Onset-aligned PC1–3 time courses and unit loading bars, using each session's saved tracking PCA axes for both conditions. | Saved all-neuron raw and corrected tracking PCAs, bout tables and original recordings. Inspect `PCA_PATHS`. | Notebook figures and an in-memory cache; no automatic file saving. |
+| [neuron_type_composition.ipynb](02-session-wise-analyses/neuron_type_composition.ipynb) | Count neuron types and classification coverage by session, headstage and animal. | Saved session metadata, extraction neuron IDs and classifications; no spike arrays or fitted embeddings required. | Tables, neuron inventory, provenance and figures under `data/derived/neuron_type_composition/`. |
+| [umap_cell_composition.ipynb](02-session-wise-analyses/umap_cell_composition.ipynb) | Relate session-level UMAP starting-position scores to cell composition and sampling controls. | Explicit saved composition bundle and UMAP run, including evaluations. Inspect `COMPOSITION_PATH` and `UMAP_RUN_DIR`. | Association bundles, tables, provenance and figures under `data/derived/umap_composition/`. |
+
+Existing PCA/UMAP prediction scores are **descriptive, in-sample fits**, not
+held-out decoding performance. Sessions are not independent animals, and a
+bout's five time windows are not five independent bouts.
+
+### Navigating the main PCA notebook
+
+`analyse_neuronal_activity.ipynb` currently covers several stages:
+
+- **Sections 1–2:** settings and raw-count extraction. Rerun extraction only when
+  needed for changed source observations or extraction settings.
+- **Sections 3–7:** prepare windows, inspect activity, fit and save session PCAs.
+- **Sections 8–14:** browse saved representations and tracking-axis projections.
+  The viewers require section 1 and the corresponding saved run; the projection
+  section also reads the saved extraction.
+- **Sections 15–22:** position/direction fits and comparisons. Read each section's
+  filters and prerequisites before running it.
+- **Sections 23–25:** early mean/peak speed fits and score plots using the saved
+  PCA selected in section 1; older destination/direction evaluations are not needed.
+
+## 03 — Pooled-bout analyses
+
+These notebooks combine recorded neurons across sessions. Each neuron's mean
+response still uses **only bouts recorded in its own session**. Neuron means are
+then averaged with equal neuron weight, so sessions with more neurons contribute
+more units. This folder currently contains population summaries, not constructed
+pseudobouts or held-out decoders.
+
+| Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
+| --- | --- | --- | --- |
+| [perimotor_psth.ipynb](03-pooled-bouts-analyses/perimotor_psth.ipynb) | Single-neuron PSTH/raster browser, overall population PSTHs and population PSTHs by neuron type. Placed here because it also provides the pooled population views. | Saved bouts and original counts/IDs; classifications for the neuron-type section. | Notebook figures and in-memory neuron means; no derived data files. |
+| [early_speed_population_psth.ipynb](03-pooled-bouts-analyses/early_speed_population_psth.ipynb) | Population PSTHs by early mean speed, peak speed or peak latency; 100 ms activity heatmaps and an interval selector. | Saved bout/session tables with the selected early feature and original counts/IDs. Set `SESSION_INDICES=[idx]` for one session, or `None` for all. | Notebook figures and in-memory per-unit/group means, coverage and binned summaries; no derived data files. |
+
+Population shading is SEM across recorded neuron PSTHs, not bouts or independent
+animals. Speed groups can have different contributing neurons/sessions. The
+single-neuron browser instead shows SEM across that neuron's bouts.
+
+## Data locations and dependencies
+
+All paths below start at the **workspace**, one level above the Git repository:
+
+```text
+etheremin/
+├── data/
+│   ├── *_feature_ss, *_data_ss, *_neuron_idx_ss  # Original recordings
+│   ├── df_clus_encoding_phd.pkl                # Neuron classifications
+│   └── derived/
+│       ├── movement_bouts/                     # Reference bouts and sessions
+│       ├── premotor_activity/
+│       │   ├── extracted_-1.2_0/               # Saved native premotor counts
+│       │   └── runs/                           # PCA/UMAP models and evaluations
+│       ├── neuron_type_composition/
+│       └── umap_composition/
+└── etheremin_project/
+    ├── .venv/
+    └── movement_bouts/
+        ├── README.md                          # This index
+        ├── ANALYSIS_DATA_FORMAT.md
+        ├── 00-utils/                          # Shared Python helpers and tests
+        ├── 01-quantifying-movement-bouts/
+        ├── 02-session-wise-analyses/
+        └── 03-pooled-bouts-analyses/
+```
+
+- **Reference tables → characterisation and PSTHs.** PSTHs read the original
+  counts directly; the saved premotor extraction is not required.
+- **Reference tables + original counts → premotor extraction → PCA/UMAP.**
+- **Saved PCA + original counts → PC time courses.**
+- **Saved neuron IDs + classifications → composition audit.**
+- **Composition audit + saved UMAP evaluations → composition associations.**
+
+Original bout/session IDs and neuron order are retained throughout. Saved models
+validate their source tables; changing settings or moving a notebook is different
+from changing its source observations. See [ANALYSIS_DATA_FORMAT.md](ANALYSIS_DATA_FORMAT.md)
+for the data contract and [project guidance](../AGENTS.md) for detailed conventions.
+
+## Planned work
+
+- **01: `bout_matching.ipynb` — not created yet.** Study behavioral overlap,
+  bout counts by session/condition/speed, matching strategies and data retention.
+  Decide matching rules before constructing synthetic populations.
+- **03: pseudopopulation analyses — not implemented yet.** Assemble neurons
+  across sessions using behaviorally matched real bouts, preserving jointly
+  recorded neurons. Split real bouts before assembling training/test examples.
+  This is the intended direction for future early-speed decoding and other analyses;
+  decoder and target choices remain open.
+
+## Shared code and verification
+
+Shared Python files and tests live in [00-utils/](00-utils/):
+
+- `utils.py`: bout detection/saving, premotor extraction, PCA and viewers.
+- `evaluation.py`: label fits, score comparisons and composition associations.
+- `psth.py`, `pc_psth.py`: neuron and PC onset-aligned activity helpers.
+- `umap_analysis.py`: UMAP fitting and plotting.
+- `test_*.py`: existing checks, including tests that execute notebook cells.
+
+Run from the repository root:
+
+```powershell
+.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils
+```
+
+The December 2026 reorganization moved notebooks and updated setup, links and
+test paths. Existing analysis settings, saved cell outputs and data/result
+locations were retained.
