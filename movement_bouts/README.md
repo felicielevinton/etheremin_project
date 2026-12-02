@@ -2,7 +2,7 @@
 
 This is the starting point for the movement-bout analyses. The numbered folders
 group notebooks by the question they answer; they are not instructions to rerun
-every notebook in order. All 11 notebooks below already exist. Planned work is
+every notebook in order. All 12 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -40,6 +40,7 @@ analysis or matching strategies.
 | --- | --- | --- | --- |
 | [analyse_movement_bouts.ipynb](01-quantifying-movement-bouts/analyse_movement_bouts.ipynb) | Detect movement/immobility bouts; inspect onsets, starting positions and directions. Adds early mean/peak speed and peak latency. | Original AC behavioral feature collections. Check detection settings before rerunning. | Reference bout and session tables plus detection parameters in `data/derived/movement_bouts/`; replaced source versions are archived. |
 | [movement_bout_characterisation.ipynb](01-quantifying-movement-bouts/movement_bout_characterisation.ipynb) | Describe whole-bout speed, duration, path length, endpoints, coverage, extremes and hypothetical filters. | Saved bout/session tables and parameters. Defaults to one headstage per animal/session, preferring hs0. | Figures, tables and provenance under `data/derived/movement_bouts/characterisation/` when `SAVE_FIGURES=True`. |
+| [bout_matching.ipynb](01-quantifying-movement-bouts/bout_matching.ipynb) | Explore category counts and choose a common minimum-bout threshold; inspect neurons retained and animal/headstage coverage before matching. Configurable targets, matching variables and tracking/playback modes. | Saved bout/session tables, extraction parameters and saved neuron IDs. No spike arrays. | Executed previews and an in-memory selection with original candidate bout IDs, exact neuron membership and provenance. No data files or matches are written. |
 
 The characterisation notebook's `mean_speed` describes the **whole bout**.
 The speed-group PSTHs use a selectable **early** feature; the saved early cap
@@ -139,9 +140,9 @@ for the data contract and [project guidance](../AGENTS.md) for detailed conventi
 
 ## Planned work
 
-- **01: `bout_matching.ipynb` — not created yet.** Study behavioral overlap,
-  bout counts by session/condition/speed, matching strategies and data retention.
-  Decide matching rules before constructing synthetic populations.
+- **01: extend `bout_matching.ipynb` beyond coverage.** The count histograms and
+  threshold explorer now exist. Similarity scoring, tolerances, matching quality,
+  bout reuse and train/test assembly remain to be decided and implemented.
 - **03: pseudopopulation analyses — not implemented yet.** Assemble neurons
   across sessions using behaviorally matched real bouts, preserving jointly
   recorded neurons. Split real bouts before assembling training/test examples.
@@ -156,6 +157,7 @@ Shared Python files and tests live in [00-utils/](00-utils/):
 - `evaluation.py`: label fits, score comparisons and composition associations.
 - `psth.py`, `pc_psth.py`: neuron and PC onset-aligned activity helpers.
 - `umap_analysis.py`: UMAP fitting and plotting.
+- `bout_matching.py`: categorical coverage, fixed population selection and cached threshold controls.
 - `test_*.py`: existing checks, including tests that execute notebook cells.
 
 Run from the repository root:

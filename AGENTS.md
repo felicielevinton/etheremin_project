@@ -16,11 +16,43 @@
   Add setup before imports when creating a notebook; do not rely on `../../data`.
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
-- Bout matching in folder 01 and pseudopopulation decoding in folder 03 are planned,
-  not implemented. Existing pooled PSTHs average each neuron's own-session bouts
+- The folder-01 bout-matching notebook implements behavioral coverage and population
+  selection; actual matching and folder-03 pseudopopulation decoding remain planned.
+  Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
   Tests that execute notebook cells must use the new paths.
+
+## Bout coverage and threshold explorer
+
+- `movement_bouts/01-quantifying-movement-bouts/bout_matching.ipynb` reads current
+  bout/session tables and saved extraction neuron IDs/parameters only. Verify source
+  hashes with `validate_bout_sources`; no spike arrays, neural extraction or fitting.
+- Settings: TARGET_COLUMN, either TARGET_CATEGORIES (raw value -> label) or TARGET_EDGES
+  (left-closed/right-open), MATCH_COLUMNS, SESSION_INDICES, TRACKING_PLAYBACK_MODE
+  (`split`/`combined`), REQUIRE_SAME_SESSIONS_TRACKING_PLAYBACK. Default target is
+  initial_direction left/right; matching variables are early_mean_speed/initial_position.
+  Finite matching values and valid target/condition are required. No similarity score yet.
+- `00-utils/bout_matching.py` preserves original IDs/order, fills absent categories
+  and absent conditions with zero counts, and uses one integer threshold >=1,
+  inclusive in every required category. Shared split selection also requires both
+  conditions. Combined mode sums bouts within idx but counts each neuron's membership once.
+- User chose INITIAL_THRESHOLD=55 as the exploratory starting cutoff per required
+  category, balancing bout availability and neuron retention. This is not a power guarantee.
+- Category histograms have common bins/axes and no cutoff. The subsequent cached
+  slider/dropdown shows neurons retained/sessions kept/sessions removed with one red
+  vertical cutoff. Summaries are per dataset; do not sum split neuron totals.
+  The animal/headstage recap retains fixed initial denominators, including zeros;
+  no separate table aggregates session entries across an animal's headstages.
+- `selected_population` updates in place and retains settings/source fingerprints,
+  threshold, session decisions, original candidate bout IDs and exact neuron IDs.
+  Counts are behavioral eligibility before neural bounds, similarity or train/test
+  filtering. No matches or files are saved. Notebook has executed histograms and
+  an interactive threshold view; the redundant static threshold section was removed.
+- `00-utils/test_bout_matching.py` covers zeros, category boundaries, split/shared/
+  combined semantics, original IDs, fixed group denominators, threshold curves and
+  cached widget changes. Simultaneous headstages need coherent event selection later;
+  the explorer counts saved session entries, not independent animals/recording days.
 
 ## Focused UMAP comparison
 
