@@ -46,6 +46,12 @@ class NeuralWindowTests(unittest.TestCase):
         old, old_excluded = extract_premotor_bouts(neural, bouts, dt=.005, extraction_window_s=(-1.2, 0))
         new, new_excluded = extract_session_bout_counts(neural, bouts, dt=.005, window_s=(-1.2, 0))
         self.assertTrue(old.index.identical(new.index))
+        self.assertEqual(old.index.tolist(), [22, 33])
+        self.assertEqual(old_excluded.index.tolist(), [11, 44])
+        self.assertEqual(old_excluded.at[11, "exclusion_reason"], "Extraction window starts before recording")
+        self.assertEqual(old_excluded.at[44, "exclusion_reason"], "Movement onset is outside recording")
+        np.testing.assert_array_equal(old.at[22, "spike_counts"], neural[:, :240])
+        np.testing.assert_array_equal(old.at[33, "spike_counts"], neural[:, 159:399])
         pd.testing.assert_frame_equal(old_excluded, new_excluded)
         for bout_id in old.index:
             np.testing.assert_array_equal(old.at[bout_id, "spike_counts"], new.at[bout_id, "spike_counts"])
@@ -58,6 +64,16 @@ class NeuralWindowTests(unittest.TestCase):
                            ((0, .3), True)]:
             with self.subTest(window=window, dt=dt), self.assertRaises(ValueError):
                 window_bin_offsets(window, dt)
+
+    def test_extreme_offsets_cannot_wrap_into_a_complete_empty_slice(self):
+        bouts = pd.DataFrame({"onset_bin": [3000]}, index=[9])
+        counts, excluded = extract_session_bout_counts(
+            np.zeros((1, 5000)), bouts, dt=1,
+            window_s=(2**63 - 4096, 2**63 - 2048))
+        self.assertTrue(counts.empty)
+        self.assertEqual(excluded.index.tolist(), [9])
+        with self.assertRaisesRegex(ValueError, "too many time bins"):
+            window_bin_offsets((-2**62, 2**62), 1)
 
 
 class NeuralExtractionRunTests(unittest.TestCase):
@@ -119,7 +135,8 @@ class NeuralExtractionRunTests(unittest.TestCase):
             second = self.extract(session_indices=[11, 27])
         self.assertTrue(second["reused"])
         self.assertEqual(first["output_dir"], second["output_dir"])
-        self.assertFalse(any(Path(call.args[0]).name == "neuronal_bouts.pkl" for call in read.call_args_list))
+        self.assertFalse(any(isinstance(call.args[0], (str, Path)) and Path(call.args[0]).name == "neuronal_bouts.pkl"
+                             for call in read.call_args_list))
         self.assertEqual(first["paths"]["neuronal_bouts.pkl"].read_bytes(), before)
         loaded = self.extract(load_counts=True)
         self.assertEqual(loaded["neuronal_bouts"].index.tolist(), [901, 3, 1005])
@@ -151,6 +168,21 @@ class NeuralExtractionRunTests(unittest.TestCase):
         self.assertEqual(list(self.output.iterdir()), [])
         with self.assertRaises(ValueError):
             self.extract(session_indices=[99])
+
+    def test_replaced_metadata_cannot_publish_stale_rows_under_new_fingerprint(self):
+        import neural_extraction
+        original_hash = neural_extraction._sha256_file
+        replaced = False
+        def replace_then_hash(path):
+            nonlocal replaced
+            if Path(path).name == "movement_bouts.pkl" and not replaced:
+                replaced = True
+                self.bouts.assign(onset_bin=15).to_pickle(self.bout_dir / "movement_bouts.pkl")
+            return original_hash(path)
+        with patch("neural_extraction._sha256_file", side_effect=replace_then_hash):
+            with self.assertRaisesRegex(ValueError, "Source changed"):
+                self.extract()
+        self.assertFalse(self.output.exists())
 
 
 if __name__ == "__main__":

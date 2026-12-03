@@ -6,6 +6,7 @@ The saved table format is compatible with the existing real-bout extraction form
 
 from datetime import datetime, timezone
 import hashlib
+import io
 from importlib.metadata import version
 import json
 import os
@@ -39,6 +40,8 @@ def window_bin_offsets(window_s, dt, name="window_s"):
         raise ValueError(f"{name} must align to the original time bins.")
     if offsets[0] >= offsets[1]:
         raise ValueError(f"{name} must span at least one original bin.")
+    if int(offsets[1]) - int(offsets[0]) > np.iinfo(np.intp).max // np.dtype(float).itemsize:
+        raise ValueError(f"{name} has too many time bins for an explicit time axis.")
     return offsets
 
 
@@ -59,14 +62,18 @@ def extract_session_bout_counts(neural_data, session_bouts, *, dt, window_s):
     # Cast only validated recorded onsets, never truncate fractional/missing values.
     onset_bins = np.zeros(len(onsets), dtype=np.int64)
     onset_bins[recorded] = onsets[recorded].astype(np.int64)
-    starts, stops = onset_bins + offsets[0], onset_bins + offsets[1]
-    valid = recorded & (starts >= 0) & (stops <= neural_data.shape[1])
+    # Compare before addition: distant offsets must not wrap int64 endpoints.
+    before_recording = int(offsets[0]) < -onset_bins
+    after_recording = int(offsets[1]) > neural_data.shape[1] - onset_bins
+    valid = recorded & ~before_recording & ~after_recording
     reasons = np.full(len(onsets), "Movement onset is outside recording", dtype=object)
     reasons[~integral] = "Movement onset is not a finite integer"
-    reasons[recorded & (starts < 0)] = "Extraction window starts before recording"
-    reasons[recorded & (starts >= 0) & (stops > neural_data.shape[1])] = "Extraction window ends after recording"
+    reasons[recorded & before_recording] = "Extraction window starts before recording"
+    reasons[recorded & ~before_recording & after_recording] = "Extraction window ends after recording"
+    starts = onset_bins[valid] + int(offsets[0])
+    stops = onset_bins[valid] + int(offsets[1])
     neuronal = pd.DataFrame({"spike_counts": [
-        neural_data[:, start:stop].copy() for start, stop in zip(starts[valid], stops[valid])
+        neural_data[:, start:stop].copy() for start, stop in zip(starts, stops)
     ]}, index=session_bouts.index[valid])
     excluded = pd.DataFrame({"exclusion_reason": reasons[~valid]}, index=session_bouts.index[~valid])
     return neuronal, excluded
@@ -180,9 +187,13 @@ def extract_bout_neural_activity(*, data_dir, bout_dir, output_root,
         raise ValueError("load_counts must be boolean.")
     data_dir, bout_dir, output_root = (Path(p).resolve() for p in (data_dir, bout_dir, output_root))
     inputs = {name: bout_dir / name for name in ["movement_bouts.pkl", "session_info.pkl", "parameters.json"]}
-    bouts = pd.read_pickle(inputs["movement_bouts.pkl"])
-    sessions = pd.read_pickle(inputs["session_info.pkl"])
-    bout_parameters = json.loads(inputs["parameters.json"].read_text(encoding="utf-8"))
+    # Hash and deserialize the same metadata snapshot, even during atomic replacement.
+    snapshots = {name: path.read_bytes() for name, path in inputs.items()}
+    metadata_hashes = {name: hashlib.sha256(value).hexdigest() for name, value in snapshots.items()}
+    bouts = pd.read_pickle(io.BytesIO(snapshots["movement_bouts.pkl"]))
+    sessions = pd.read_pickle(io.BytesIO(snapshots["session_info.pkl"]))
+    bout_parameters = json.loads(snapshots["parameters.json"].decode("utf-8"))
+    del snapshots
     dt = bout_parameters["DT"]
     offsets = window_bin_offsets(window_s, dt)
     if not bouts.index.is_unique or bouts.index.hasnans or not sessions.index.is_unique or sessions.index.hasnans:
@@ -198,6 +209,9 @@ def extract_bout_neural_activity(*, data_dir, bout_dir, output_root,
     if indices.empty:
         raise ValueError("Select at least one saved session.")
     sessions = sessions.loc[indices].copy()
+    n_time_bins = int(offsets[1]) - int(offsets[0])
+    if n_time_bins > sessions["n_bins"].max():
+        raise ValueError("Window is longer than every selected recording; no complete window can fit.")
     selected_bouts = bouts.loc[bouts["idx"].isin(indices)]
     sources = dict(inputs)
     for feature_file in sessions["feature_file"].drop_duplicates():
@@ -206,7 +220,11 @@ def extract_bout_neural_activity(*, data_dir, bout_dir, output_root,
         sources[f"recordings/{ids_path.name}"] = ids_path
     sources["implementation/neural_extraction.py"] = Path(__file__).resolve()
     print(f"Fingerprinting {len(sources)} source files (streamed; no raw arrays retained)...")
-    source_hashes = {name: _sha256_file(path) for name, path in sources.items()}
+    source_hashes = dict(metadata_hashes)
+    source_hashes.update({name: _sha256_file(path) for name, path in sources.items() if name not in inputs})
+    for name, path in inputs.items():
+        if _sha256_file(path) != metadata_hashes[name]:
+            raise ValueError(f"Source changed while reading metadata: {name}.")
     canonical_window = (offsets * dt).tolist()
     identity = dict(schema_version=SCHEMA_VERSION, window_s=canonical_window, DT=dt,
                     session_indices=indices.tolist(), source_sha256=source_hashes,
@@ -241,7 +259,7 @@ def extract_bout_neural_activity(*, data_dir, bout_dir, output_root,
         summary["n_bouts_excluded"] = summary["n_bouts_requested"] - summary["n_bouts_extracted"]
         summary["n_neurons"] = ids["neuron_ids"].map(len)
         parameters = dict(schema_version=SCHEMA_VERSION, configuration_id=digest, DT=dt,
-                          window_s=canonical_window, n_time_bins=int(offsets[1] - offsets[0]),
+                          window_s=canonical_window, n_time_bins=n_time_bins,
                           onset_included=bool(offsets[0] <= 0 < offsets[1]),
                           units="spike counts per original bin", session_indices=indices.tolist(),
                           source_directory=str(bout_dir),

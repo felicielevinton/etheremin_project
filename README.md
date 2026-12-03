@@ -9,7 +9,8 @@ the analysis map, notebook purposes, prerequisites, saved results and planned wo
 - `movement_bouts/02-session-wise-analyses/`: session-specific neural analyses,
   comparisons of their scores, and neuron-type composition.
 - `movement_bouts/03-pooled-bouts-analyses/`: population PSTHs, bout-matching
-  exploration and saved matching indices; future neural pseudopopulation assembly.
+  exploration, saved matching indices and reusable neural extraction;
+  future neural pseudopopulation assembly.
 - `movement_bouts/00-utils/`: shared analysis helpers and tests.
 - `notebooks/`: earlier data loading and exploratory analyses
   ([explore_data.ipynb](notebooks/explore_data.ipynb),

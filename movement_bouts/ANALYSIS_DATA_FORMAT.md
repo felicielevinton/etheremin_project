@@ -122,6 +122,30 @@ new evaluations should select current labels by their original bout IDs.
 
 ## Extraction, analysis windows and baseline subtraction
 
+The reusable [extraction notebook](03-pooled-bouts-analyses/extract_bout_neural_activity.ipynb)
+calls `neural_extraction.extract_bout_neural_activity`, defaulting to `[-1.2, +1.2)` s.
+It preserves each original bout ID, native count dtype and unit order; every retained
+`spike_counts` array has shape `(neurons, 480)` at the current DT=0.005 s. It does not
+average, normalize or match bouts. Only complete windows within recording bounds
+are retained. Each saved session/headstage entry is handled independently.
+
+Shared outputs live under `data/derived/bout_neural_activity/extracted_<start>_<stop>_<digest>/`:
+`neuronal_bouts.pkl`, `neuron_ids_by_session.pkl`, `excluded_bouts.pkl`,
+`session_summary.pkl`, `parameters.json` and `manifest.json`. The summary preserves
+session metadata and adds requested/extracted/excluded bout counts and neuron counts.
+Parameters record the actual DT, half-open interval and bin count; the manifest binds
+source tables, original counts/IDs, implementation and software versions to output
+checksums. Identical verified output is reused. The function returns paths/metadata
+by default; `load_counts=True` also returns the count table. A full new extraction
+still holds all output arrays plus one source collection while building.
+
+The existing matching index remains bound to its saved extraction fingerprints.
+Future assembly must explicitly validate a wider extraction against its bout IDs,
+neuron IDs and bounds. Saving this extraction alone does not update matching runs.
+
+The following settings describe the existing **premotor PCA** workflow;
+`prepare_pca_input` and the legacy extraction wrappers retain their pre-onset policy.
+
 The notebook constants select three intervals relative to movement onset:
 
 | Setting | Default | Meaning |

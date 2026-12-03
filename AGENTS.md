@@ -103,6 +103,33 @@
   category/condition membership, no reuse, original IDs/axis, determinism, constant
   variables, extraction bounds, save/reload and non-overwrite behavior.
 
+## Reusable neural extraction
+
+- `00-utils/neural_extraction.py` provides `extract_bout_neural_activity`, with
+  keyword parameters data_dir, bout_dir, output_root, window_s=(-1.2,1.2),
+  session_indices=None and load_counts=False. DT comes from saved bout parameters.
+  Preserve native count dtype/resolution, original bout IDs and original unit order.
+  Extract complete half-open windows only; report invalid onsets and recording bounds.
+- `03-pooled-bouts-analyses/extract_bout_neural_activity.ipynb` is a small reusable
+  parameter/call/optional-coverage-plot notebook. It extracts all bouts in the selected
+  saved session scope, without target filtering, matching or neural preprocessing.
+- Save shared extractions outside matching runs under
+  `data/derived/bout_neural_activity/extracted_<start>_<stop>_<digest>/`.
+  Each contains counts, neuron IDs, exclusions, session summary, parameters and a
+  manifest. Identity includes source/implementation hashes, settings and versions;
+  publish after source verification, reuse checksum-verified output, never overwrite
+  corrupt/incomplete output. Defaults return paths and small metadata, not spike arrays.
+- Extraction holds the compatible monolithic output table plus one raw collection
+  in memory (about 3.5 GB of arrays for the current full 480-bin scope, plus overhead).
+  Saving and hashing stream to files without a second full serialization buffer.
+- Legacy `utils.py` premotor extractors delegate to the generic core while retaining
+  their pre-onset-only signatures/policy. `prepare_pca_input` remains premotor-only.
+  Existing saved matching indices retain their explicit old extraction fingerprints;
+  a wider extraction must be validated explicitly during future neural assembly.
+- Tests cover exact slices/bounds, dtype/IDs/order, legacy policy, metadata-only reuse,
+  source changes, corrupt output and failure cleanup. Development uses synthetic
+  recordings; do not run the full real-data extraction as an implementation check.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and
