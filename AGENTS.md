@@ -8,6 +8,10 @@
   `movement_bouts/02-session-wise-analyses/`, or `movement_bouts/03-pooled-bouts-analyses/`.
   Shared Python helpers and tests live in `movement_bouts/00-utils/`;
   the index and `ANALYSIS_DATA_FORMAT.md` remain in `movement_bouts/`.
+- User organizes numbered folders as workstreams/phases, not solely by input data
+  type. Folder 01 is the movement-bout exploration/definition workstream, including
+  future changes to bout definitions. Folder 03 holds work toward matching and
+  pseudopopulation construction, including behavior-only selection/exploration.
 - Use `.venv/Scripts/python.exe` from the repo. Notebook setup supports kernel working
   directories at the workspace, repo, movement_bouts or numbered notebook folders.
   Notebook setup locates `movement_bouts/00-utils/` and adds it to `sys.path`
@@ -16,8 +20,8 @@
   Add setup before imports when creating a notebook; do not rely on `../../data`.
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
-- Folder 01 has separate notebooks for behavioral coverage/population selection and
-  saved matching-index construction. Neural assembly and folder-03 decoding remain planned.
+- Folder 03 groups bout-matching exploration and saved matching-index construction
+  with pooled analyses. Neural assembly and decoding remain planned.
   Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
@@ -25,7 +29,7 @@
 
 ## Bout coverage and threshold explorer
 
-- `movement_bouts/01-quantifying-movement-bouts/bout_matching.ipynb` reads current
+- `movement_bouts/03-pooled-bouts-analyses/bout-matching-exploration.ipynb` reads current
   bout/session tables and saved extraction neuron IDs/parameters only. Verify source
   hashes with `validate_bout_sources`; no spike arrays, neural extraction or fitting.
 - Settings: TARGET_COLUMN, either TARGET_CATEGORIES (raw value -> label) or TARGET_EDGES
@@ -64,7 +68,7 @@
 
 ## Saved pseudopopulation matching indices
 
-- `movement_bouts/01-quantifying-movement-bouts/build_bout_matching_index.ipynb`
+- `movement_bouts/03-pooled-bouts-analyses/build_bout_matching_index.ipynb`
   runs independently of the coverage explorer. Reproduce its chosen target, matching
   variables, regions/session scope and MIN_ELIGIBLE_BOUTS (default55). Matching
   requires split tracking/playback with shared sessions and neuron order. Conditions

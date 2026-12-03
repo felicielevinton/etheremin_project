@@ -6,7 +6,7 @@ setup adds that directory to the import path before importing the modules.
 
 ## Pseudopopulation matching index (before neural assembly)
 
-[build_bout_matching_index.ipynb](01-quantifying-movement-bouts/build_bout_matching_index.ipynb)
+[build_bout_matching_index.ipynb](03-pooled-bouts-analyses/build_bout_matching_index.ipynb)
 creates a separate source-ID contract, not a neuronal representation or fitted model.
 `matching.pkl` is a dictionary whose `matching_index` DataFrame has original session
 `idx` columns and unique `(condition, target_category, pseudo_bout_id)` rows. Each cell

@@ -1,8 +1,11 @@
 # Movement-bout notebook index
 
 This is the starting point for the movement-bout analyses. The numbered folders
-group notebooks by the question they answer; they are not instructions to rerun
-every notebook in order. All 13 notebooks below already exist. Planned work is
+represent workstreams/phases: defining and exploring bouts in 01, session-wise
+neural analyses in 02, and pooled/matching/pseudopopulation work in 03. Future
+changes to bout definitions belong in 01; behavioral exploration specifically for
+matching belongs in 03. They are not instructions to rerun every notebook in order.
+All 13 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -33,15 +36,13 @@ for the module inventory and test command.
 
 ## 01 — Quantifying movement bouts
 
-Behavioral definitions, detection and characterization, before choosing neural
-analysis or matching strategies.
+Behavioral definitions, detection and characterization. The pseudopopulation
+selection and matching workflow is grouped in folder 03 below.
 
 | Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
 | --- | --- | --- | --- |
 | [analyse_movement_bouts.ipynb](01-quantifying-movement-bouts/analyse_movement_bouts.ipynb) | Detect movement/immobility bouts; inspect onsets, starting positions and directions. Adds early mean/peak speed and peak latency. | Original AC behavioral feature collections. Check detection settings before rerunning. | Reference bout and session tables plus detection parameters in `data/derived/movement_bouts/`; replaced source versions are archived. |
 | [movement_bout_characterisation.ipynb](01-quantifying-movement-bouts/movement_bout_characterisation.ipynb) | Describe whole-bout speed, duration, path length, endpoints, coverage, extremes and hypothetical filters. | Saved bout/session tables and parameters. Defaults to one headstage per animal/session, preferring hs0. | Figures, tables and provenance under `data/derived/movement_bouts/characterisation/` when `SAVE_FIGURES=True`. |
-| [bout_matching.ipynb](01-quantifying-movement-bouts/bout_matching.ipynb) | Explore category counts and choose a common minimum-bout threshold; inspect neurons retained and animal/headstage coverage before matching. Configurable targets, matching variables and tracking/playback modes. | Saved bout/session tables, extraction parameters and saved neuron IDs. No spike arrays. | Executed previews and an in-memory selection with original candidate bout IDs, exact neuron membership and provenance. No data files or matches are written. |
-| [build_bout_matching_index.ipynb](01-quantifying-movement-bouts/build_bout_matching_index.ipynb) | Build separate tracking/playback matching indices using categorical constraints, shared-SD Gaussian-product similarities and optimal assignments without reuse. Inspect references, scores and behavioral distributions. | Saved AC bout/session tables, neuron IDs and extraction metadata/exclusions. Runs independently of the coverage explorer; re-enter its chosen cutoff. Streams source fingerprints without loading spike arrays. | Named runs under `data/derived/pseudopopulation/runs/`: manifests, selection snapshot, seed-specific `matching.pkl` and diagnostic PNGs. No neural pseudopopulation arrays. |
 
 The characterisation notebook's `mean_speed` describes the **whole bout**.
 The speed-group PSTHs use a selectable **early** feature; the saved early cap
@@ -85,16 +86,21 @@ bout's five time windows are not five independent bouts.
 
 ## 03 — Pooled-bout analyses
 
-These notebooks combine recorded neurons across sessions. Each neuron's mean
-response still uses **only bouts recorded in its own session**. Neuron means are
-then averaged with equal neuron weight, so sessions with more neurons contribute
-more units. This folder currently contains population summaries, not constructed
-pseudobouts or held-out decoders.
+Population PSTHs and the pseudopopulation workflow live together here.
+Start with **bout-matching-exploration** to choose a population, then use
+**build_bout_matching_index** to construct and save assignments. The later neural
+assembly notebook will consume that explicit matching index in this same folder.
+
+For population PSTHs, each neuron's mean uses only its own session's bouts, then
+recorded neurons are averaged equally. Matching indices instead preserve individual
+bout identities. Neural pseudopopulation arrays and held-out decoders are not built yet.
 
 | Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
 | --- | --- | --- | --- |
 | [perimotor_psth.ipynb](03-pooled-bouts-analyses/perimotor_psth.ipynb) | Single-neuron PSTH/raster browser, overall population PSTHs and population PSTHs by neuron type. Placed here because it also provides the pooled population views. | Saved bouts and original counts/IDs; classifications for the neuron-type section. | Notebook figures and in-memory neuron means; no derived data files. |
 | [early_speed_population_psth.ipynb](03-pooled-bouts-analyses/early_speed_population_psth.ipynb) | Population PSTHs by early mean speed, peak speed or peak latency; 100 ms activity heatmaps and an interval selector. | Saved bout/session tables with the selected early feature and original counts/IDs. Set `SESSION_INDICES=[idx]` for one session, or `None` for all. | Notebook figures and in-memory per-unit/group means, coverage and binned summaries; no derived data files. |
+| [bout-matching-exploration.ipynb](03-pooled-bouts-analyses/bout-matching-exploration.ipynb) | Explore category counts and choose a common minimum-bout threshold; inspect neurons retained and animal/headstage coverage before matching. Configurable targets, matching variables and tracking/playback modes. | Saved bout/session tables, extraction parameters and saved neuron IDs. No spike arrays. | Executed previews and an in-memory selection with original candidate bout IDs, exact neuron membership and provenance. No data files or matches are written. |
+| [build_bout_matching_index.ipynb](03-pooled-bouts-analyses/build_bout_matching_index.ipynb) | Build separate tracking/playback matching indices using categorical constraints, shared-SD Gaussian-product similarities and optimal assignments without reuse. Inspect references, scores and behavioral distributions. | Saved AC bout/session tables, neuron IDs and extraction metadata/exclusions. Runs independently of the coverage explorer; re-enter its chosen cutoff. Streams source fingerprints without loading spike arrays. | Named runs under `data/derived/pseudopopulation/runs/`: manifests, selection snapshot, seed-specific `matching.pkl` and diagnostic PNGs. No neural pseudopopulation arrays. |
 
 Population shading is SEM across recorded neuron PSTHs, not bouts or independent
 animals. Speed groups can have different contributing neurons/sessions. The
@@ -151,13 +157,14 @@ for the data contract and [project guidance](../AGENTS.md) for detailed conventi
 
 ## Planned work
 
-- **01: matching sensitivity across realizations.** The separate index-building
+- **03: matching sensitivity across realizations.** The separate index-building
   notebook now implements scoring, assignments, diagnostics and saving. Future
   comparisons can vary reference subsets or anchors; no similarity cutoff or reuse
   is applied in the current implementation.
 - **03: pseudopopulation analyses — not implemented yet.** Assemble neurons
   across sessions using behaviorally matched real bouts, preserving jointly
-  recorded neurons. Split real bouts before assembling training/test examples.
+  recorded neurons within each saved entry. With no source-bout reuse, split by
+  pseudobout ID afterward and keep all its time windows together.
   This is the intended direction for future early-speed decoding and other analyses;
   decoder and target choices remain open.
 
