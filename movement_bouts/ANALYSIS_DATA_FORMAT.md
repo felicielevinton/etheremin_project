@@ -4,6 +4,28 @@ See the [notebook index](README.md) for analysis entry points and prerequisites.
 Shared Python helpers and their tests live in [00-utils/](00-utils/); notebook
 setup adds that directory to the import path before importing the modules.
 
+## Pseudopopulation matching index (before neural assembly)
+
+[build_bout_matching_index.ipynb](01-quantifying-movement-bouts/build_bout_matching_index.ipynb)
+creates a separate source-ID contract, not a neuronal representation or fitted model.
+`matching.pkl` is a dictionary whose `matching_index` DataFrame has original session
+`idx` columns and unique `(condition, target_category, pseudo_bout_id)` rows. Each cell
+is one original movement-bout ID, scoped by the saved source SHA-256. No source bout
+ID appears twice in a realization. Pseudo IDs restart within each categorical group;
+the full three-part key identifies a pseudobout. Conditions remain separate datasets.
+
+The bundle includes `references`, long-form `quality` indexed by that key plus idx,
+shared `scales`, `candidate_counts`, `neuron_axis`, session metadata, selection and
+source/software provenance. `neuron_axis` preserves each entry's original unit order
+on one common tracking/playback column axis. Saved headstage entries are independent
+matching units by user choice; no cross-headstage physical-event map is asserted.
+
+Named configuration folders contain root manifest/selection.pkl and seed-specific
+realizations with matching.pkl, checksums and diagnostics. The matching index remains
+authoritative for later neural assembly, which must verify source counts and shapes.
+Original real-bout IDs must not be renamed to pseudo IDs. The existing real-bout
+observation contract below remains unchanged.
+
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and
 `labels`. The current notebook calls the neuronal input pair `pca_input` and
 `pca_labels`; the names can change without changing the format.

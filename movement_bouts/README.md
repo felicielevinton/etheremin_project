@@ -2,7 +2,7 @@
 
 This is the starting point for the movement-bout analyses. The numbered folders
 group notebooks by the question they answer; they are not instructions to rerun
-every notebook in order. All 12 notebooks below already exist. Planned work is
+every notebook in order. All 13 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -41,6 +41,7 @@ analysis or matching strategies.
 | [analyse_movement_bouts.ipynb](01-quantifying-movement-bouts/analyse_movement_bouts.ipynb) | Detect movement/immobility bouts; inspect onsets, starting positions and directions. Adds early mean/peak speed and peak latency. | Original AC behavioral feature collections. Check detection settings before rerunning. | Reference bout and session tables plus detection parameters in `data/derived/movement_bouts/`; replaced source versions are archived. |
 | [movement_bout_characterisation.ipynb](01-quantifying-movement-bouts/movement_bout_characterisation.ipynb) | Describe whole-bout speed, duration, path length, endpoints, coverage, extremes and hypothetical filters. | Saved bout/session tables and parameters. Defaults to one headstage per animal/session, preferring hs0. | Figures, tables and provenance under `data/derived/movement_bouts/characterisation/` when `SAVE_FIGURES=True`. |
 | [bout_matching.ipynb](01-quantifying-movement-bouts/bout_matching.ipynb) | Explore category counts and choose a common minimum-bout threshold; inspect neurons retained and animal/headstage coverage before matching. Configurable targets, matching variables and tracking/playback modes. | Saved bout/session tables, extraction parameters and saved neuron IDs. No spike arrays. | Executed previews and an in-memory selection with original candidate bout IDs, exact neuron membership and provenance. No data files or matches are written. |
+| [build_bout_matching_index.ipynb](01-quantifying-movement-bouts/build_bout_matching_index.ipynb) | Build separate tracking/playback matching indices using categorical constraints, shared-SD Gaussian-product similarities and optimal assignments without reuse. Inspect references, scores and behavioral distributions. | Saved AC bout/session tables, neuron IDs and extraction metadata/exclusions. Runs independently of the coverage explorer; re-enter its chosen cutoff. Streams source fingerprints without loading spike arrays. | Named runs under `data/derived/pseudopopulation/runs/`: manifests, selection snapshot, seed-specific `matching.pkl` and diagnostic PNGs. No neural pseudopopulation arrays. |
 
 The characterisation notebook's `mean_speed` describes the **whole bout**.
 The speed-group PSTHs use a selectable **early** feature; the saved early cap
@@ -114,7 +115,8 @@ etheremin/
 │       │   ├── extracted_-1.2_0/               # Saved native premotor counts
 │       │   └── runs/                           # PCA/UMAP models and evaluations
 │       ├── neuron_type_composition/
-│       └── umap_composition/
+│       ├── umap_composition/
+│       └── pseudopopulation/runs/               # Selection and behavioral matching indices
 └── etheremin_project/
     ├── .venv/
     └── movement_bouts/
@@ -132,6 +134,15 @@ etheremin/
 - **Saved PCA + original counts → PC time courses.**
 - **Saved neuron IDs + classifications → composition audit.**
 - **Composition audit + saved UMAP evaluations → composition associations.**
+- **Coverage settings + saved bout/extraction metadata → matching index → future neural assembly.**
+
+Pseudopopulation matching outputs have one configuration folder named with target,
+matching variables, minimum count, balanced K and a source/settings digest. It holds
+`manifest.json` and `selection.pkl`; `realizations/seed_42/` holds `matching.pkl`,
+its manifest and diagnostics. Choose the exact matching path explicitly downstream.
+Tracking/playback are separate categories in that bundle and share a single saved
+neuron axis. Each saved headstage entry is matched independently; regions are explicit
+and the current source tables are AC-only. Different or corrupted runs are never overwritten.
 
 Original bout/session IDs and neuron order are retained throughout. Saved models
 validate their source tables; changing settings or moving a notebook is different
@@ -140,9 +151,10 @@ for the data contract and [project guidance](../AGENTS.md) for detailed conventi
 
 ## Planned work
 
-- **01: extend `bout_matching.ipynb` beyond coverage.** The count histograms and
-  threshold explorer now exist. Similarity scoring, tolerances, matching quality,
-  bout reuse and train/test assembly remain to be decided and implemented.
+- **01: matching sensitivity across realizations.** The separate index-building
+  notebook now implements scoring, assignments, diagnostics and saving. Future
+  comparisons can vary reference subsets or anchors; no similarity cutoff or reuse
+  is applied in the current implementation.
 - **03: pseudopopulation analyses — not implemented yet.** Assemble neurons
   across sessions using behaviorally matched real bouts, preserving jointly
   recorded neurons. Split real bouts before assembling training/test examples.
@@ -158,6 +170,8 @@ Shared Python files and tests live in [00-utils/](00-utils/):
 - `psth.py`, `pc_psth.py`: neuron and PC onset-aligned activity helpers.
 - `umap_analysis.py`: UMAP fitting and plotting.
 - `bout_matching.py`: categorical coverage, fixed population selection and cached threshold controls.
+- `pseudopopulation_matching.py`: extraction-availability screen, deterministic assignments,
+  index validation, quality diagnostics and immutable saved matching runs.
 - `test_*.py`: existing checks, including tests that execute notebook cells.
 
 Run from the repository root:

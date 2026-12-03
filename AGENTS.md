@@ -16,8 +16,8 @@
   Add setup before imports when creating a notebook; do not rely on `../../data`.
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
-- The folder-01 bout-matching notebook implements behavioral coverage and population
-  selection; actual matching and folder-03 pseudopopulation decoding remain planned.
+- Folder 01 has separate notebooks for behavioral coverage/population selection and
+  saved matching-index construction. Neural assembly and folder-03 decoding remain planned.
   Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
@@ -51,8 +51,53 @@
   an interactive threshold view; the redundant static threshold section was removed.
 - `00-utils/test_bout_matching.py` covers zeros, category boundaries, split/shared/
   combined semantics, original IDs, fixed group denominators, threshold curves and
-  cached widget changes. Simultaneous headstages need coherent event selection later;
-  the explorer counts saved session entries, not independent animals/recording days.
+  cached widget changes. The explorer counts saved session entries, not independent
+  animals/recording days.
+- User decision for the first matching implementation: treat each saved idx/headstage
+  entry separately. Skip cross-headstage physical-event alignment/auditing for now;
+  do not make that audit a prerequisite. Keep each entry's jointly recorded neurons
+  on its own selected real bout. This supersedes the earlier reviewer recommendation.
+- Verified current scope: all 80 saved bout/session entries are AC, so the cutoff-55
+  population is AC-only. Original FETA hs1 and HERCULE hs1 collections are PMC and
+  exist on disk, but are not included in the saved bout tables/extraction. Adding PMC
+  needs an explicit scope extension; never silently mix regions or relabel them.
+
+## Saved pseudopopulation matching indices
+
+- `movement_bouts/01-quantifying-movement-bouts/build_bout_matching_index.ipynb`
+  runs independently of the coverage explorer. Reproduce its chosen target, matching
+  variables, regions/session scope and MIN_ELIGIBLE_BOUTS (default55). Matching
+  requires split tracking/playback with shared sessions and neuron order. Conditions
+  and target categories are mandatory constraints, never pooled during assignment.
+- `00-utils/pseudopopulation_matching.py` screens saved extraction scope, half-open
+  neural bounds and saved exclusions before thresholding. No spike arrays are loaded;
+  the neural pickle is fingerprinted using streamed chunks. Assembly must validate arrays.
+- Balanced K is the actual smallest retained session/category/condition count.
+  Each category/condition chooses its smallest reference pool, ties by saved session
+  order; candidates are sorted by original bout ID, excess reference bouts sampled
+  with recorded default seed42. References occupy their own rows. Each saved idx
+  is independent; no cross-headstage alignment/audit prerequisite.
+- Shared sigma is sample SD (ddof1) over all retained eligible real bouts, once per
+  saved bout ID across conditions/categories. Constant variables contribute factor1.
+  Similarity is product(exp(-.5*((candidate-reference)/sigma)**2)); no rejection cutoff.
+  Rectangular linear_sum_assignment(maximize=True) maximizes SUM of similarities,
+  not median or summed log similarity. Every candidate is used at most once.
+- `matching_index`: original session idx columns; MultiIndex rows
+  (condition,target_category,pseudo_bout_id). Bundle also stores reference IDs/values,
+  per-variable signed/standardized differences and scores, per-entry total scores,
+  shared original neuron axis, candidate counts, selection, source hashes and versions.
+  Validators check original labels/membership, K, no reuse, references and neuron order.
+- Save under `data/derived/pseudopopulation/runs/{target}__match-{variables}__min...__k...__{digest}/`.
+  Root manifest/selection.pkl identify configuration; realizations/seed_42 contains
+  matching.pkl, its manifest and quality/mismatch/behavior PNGs. Reuse an identical
+  realization; refuse different/corrupt existing files. Never silently choose latest.
+- Notebook includes executed plots and a reload validation. No neural arrays or
+  decoder outputs are created. Diagnostics separate perfect anchor self-matches.
+  Build-first/split-after applies to saved bout IDs without reuse; keep all windows
+  of a pseudobout together and train neural preprocessing on training data only.
+- `test_pseudopopulation_matching.py` verifies brute-force optimality on tiny cases,
+  category/condition membership, no reuse, original IDs/axis, determinism, constant
+  variables, extraction bounds, save/reload and non-overwrite behavior.
 
 ## Focused UMAP comparison
 

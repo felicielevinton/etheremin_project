@@ -6,7 +6,7 @@ the analysis map, notebook purposes, prerequisites, saved results and planned wo
 ## Repository map
 
 - `movement_bouts/01-quantifying-movement-bouts/`: detect and describe movements;
-  explore bout coverage and population selection before matching across recordings.
+  explore coverage, select populations and save behavioral matching indices.
 - `movement_bouts/02-session-wise-analyses/`: session-specific neural analyses,
   comparisons of their scores, and neuron-type composition.
 - `movement_bouts/03-pooled-bouts-analyses/`: population PSTHs across recordings;
