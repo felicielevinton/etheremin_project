@@ -4,7 +4,7 @@ See the [notebook index](README.md) for analysis entry points and prerequisites.
 Shared Python helpers and their tests live in [00-utils/](00-utils/); notebook
 setup adds that directory to the import path before importing the modules.
 
-## Pseudopopulation matching index (before neural assembly)
+## Pseudopopulation matching index
 
 [build_bout_matching_index.ipynb](03-pooled-bouts-analyses/build_bout_matching_index.ipynb)
 creates a separate source-ID contract, not a neuronal representation or fitted model.
@@ -25,6 +25,47 @@ realizations with matching.pkl, checksums and diagnostics. The matching index re
 authoritative for later neural assembly, which must verify source counts and shapes.
 Original real-bout IDs must not be renamed to pseudo IDs. The existing real-bout
 observation contract below remains unchanged.
+
+## Raw neural pseudopopulation
+
+[build_neural_pseudopopulation.ipynb](03-pooled-bouts-analyses/build_neural_pseudopopulation.ipynb)
+calls `pseudopopulation.build_pseudopopulation` with explicit matching.pkl,
+extraction directory and bout-table directory. Matching must have used that exact
+extraction, including its window and fingerprints. When changing extraction,
+regenerate matching so category eligibility, K and saved sources remain consistent.
+All matched bouts and neuron IDs/order must be available; assembly never drops rows.
+
+The realization's `neural_populations/extracted_<start>_<stop>__<digest>/` contains:
+
+| File | Contract |
+| --- | --- |
+| `pseudopopulation.pkl` | One combined DataFrame with ordinary condition, condition_name, target_category, pseudo_bout_id and spike_counts columns |
+| `source_metadata.pkl` | One row per pseudobout x session: full key, idx, original bout_id, actual bout metadata, half-open recording-window bin bounds and is_reference |
+| `neuron_axis.pkl` | Common array-row order: original idx, neuron_id, within-session order and recording metadata |
+| `parameters.json`, `manifest.json` | Explicit input paths, DT/window/dtype/settings and source/output checksums |
+
+Every spike_counts cell has shape `(neurons,native_time_bins)`, formed by concatenating
+all units from each session's matched real bout without averaging or preprocessing.
+Current shape is `(1036,480)` at DT=0.005 s over `[-1.2,+1.2)` s. There are 220 rows:
+55 for each tracking/playback x left/right combination. condition keeps the original
+codes (0 tracking, 1 playback); condition_name supplies readable names.
+
+The full `(condition,target_category,pseudo_bout_id)` key is unique. The table's
+RangeIndex is a row position; local pseudo IDs repeat across categorical groups
+and do not pair tracking/playback trials. The neuron axis is shared across all rows.
+Each source metadata row has exactly that session's actual speed/position and other
+behavior. Exactly one contributing session per pseudobout has is_reference=True;
+no reference table or separate reference-value columns are added to neural output.
+
+`build_pseudopopulation` and `load_pseudopopulation` return paths/metadata by default.
+`load_counts=True` includes the combined count table. To load it directly, use
+`pd.read_pickle(result["paths"]["pseudopopulation.pkl"])`. The result includes
+`time_bin_starts_s`; `np.stack(table["spike_counts"].to_numpy())` forms
+`(pseudobouts,neurons,time_bins)` when needed. Source intervals support later
+overlap checks; keep a pseudobout's windows together and fit neural preprocessing
+on training data only. No decoder is fitted during assembly.
+
+## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and
 `labels`. The current notebook calls the neuronal input pair `pca_input` and
@@ -139,9 +180,9 @@ checksums. Identical verified output is reused. The function returns paths/metad
 by default; `load_counts=True` also returns the count table. A full new extraction
 still holds all output arrays plus one source collection while building.
 
-The existing matching index remains bound to its saved extraction fingerprints.
-Future assembly must explicitly validate a wider extraction against its bout IDs,
-neuron IDs and bounds. Saving this extraction alone does not update matching runs.
+Each matching index remains bound to its saved extraction fingerprints. Regenerate
+matching with the intended extraction before assembly. Saving a wider extraction
+alone does not update existing matching runs.
 
 The following settings describe the existing **premotor PCA** workflow;
 `prepare_pca_input` and the legacy extraction wrappers retain their pre-onset policy.

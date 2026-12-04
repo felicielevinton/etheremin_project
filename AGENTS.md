@@ -20,8 +20,8 @@
   Add setup before imports when creating a notebook; do not rely on `../../data`.
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
-- Folder 03 groups bout-matching exploration and saved matching-index construction
-  with pooled analyses. Neural assembly and decoding remain planned.
+- Folder 03 groups bout-matching exploration, saved matching-index construction
+  and neural assembly with pooled analyses. Decoding remains planned.
   Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
@@ -125,10 +125,49 @@
 - Legacy `utils.py` premotor extractors delegate to the generic core while retaining
   their pre-onset-only signatures/policy. `prepare_pca_input` remains premotor-only.
   Existing saved matching indices retain their explicit old extraction fingerprints;
-  a wider extraction must be validated explicitly during future neural assembly.
+  regenerate matching using the intended extraction before neural assembly.
 - Tests cover exact slices/bounds, dtype/IDs/order, legacy policy, metadata-only reuse,
   source changes, corrupt output and failure cleanup. Development uses synthetic
   recordings; do not run the full real-data extraction as an implementation check.
+
+## Neural pseudopopulation assembly
+
+- `00-utils/pseudopopulation.py` provides `build_pseudopopulation` and
+  `load_pseudopopulation`. The notebook `03-pooled-bouts-analyses/build_neural_pseudopopulation.ipynb`
+  uses explicit matching_path, extraction_dir and bout_dir. Default load_counts=False
+  returns metadata/paths; counts are still assembled and saved.
+- User chose one combined DataFrame for all condition/target-category groups:
+  ordinary columns condition (0 tracking/1 playback), condition_name,
+  target_category, pseudo_bout_id and spike_counts. The RangeIndex is a row position;
+  semantic identity is the full (condition,target_category,pseudo_bout_id) key.
+  Equal local IDs across groups do not imply paired trials.
+- Concatenate each saved session's selected real bout along the exact saved neuron
+  axis. Preserve jointly recorded neurons, native count dtype/resolution and original
+  bout IDs. Each saved idx/headstage remains independent. No preprocessing or fitting.
+- Matching must use the exact extraction being assembled: window/metadata and
+  counts/IDs/exclusion fingerprints must agree. Regenerate matching when changing
+  extraction; its score is unchanged, eligibility is rescreened. Validate original
+  behavior/session identities, membership, no reuse, unit order, complete bounds,
+  array shapes and finite nonnegative integer-valued counts. Never drop/rematch rows.
+- Save beneath the matching realization's `neural_populations/extracted_<start>_<stop>__<digest>/`:
+  pseudopopulation.pkl, source_metadata.pkl, neuron_axis.pkl, parameters.json and
+  manifest.json. Verify source/output hashes, publish from staging, reuse verified
+  identical output and refuse corrupt/different output. Shared extraction stays outside.
+- source_metadata has one ordinary row per pseudobout x session: full pseudobout
+  key, idx, bout_id, all actual bout metadata (including matching variables),
+  window_start_bin/window_stop_bin, and is_reference. Exactly one reference per
+  pseudobout. User explicitly rejected an additional reference table or separate
+  reference-value columns in the neural output. Existing matching.pkl is unchanged
+  in format and still contains its own original reference/quality diagnostics.
+- Source intervals support later overlap checks. Keep every time window of a
+  pseudobout together in decoding and fit neural preprocessing on training data only.
+- Initial assembly uses the existing wide extraction `extracted_-1.2_1.2_d4dbff79bb17`.
+  Matching was regenerated against it as run `...__1af917c94c42`, seed42: 55 per
+  condition/category, 220 combined rows, 51 sessions, 1,036 neurons, 480 time bins.
+  The one boundary exclusion in the wide extraction does not reduce this population.
+- Synthetic tests verify exact concatenated neuron/time slices, categorical columns,
+  actual per-source matching values, is_reference, target switching, metadata-only
+  reuse, invalid IDs/labels/shapes/counts, changed sources, corruption and cleanup.
 
 ## Focused UMAP comparison
 
