@@ -83,8 +83,11 @@ The [shared population latent notebook](03-pooled-bouts-analyses/pseudopopulatio
 uses aligned neural/label DataFrames with the four-part index
 `(condition,target_category,pseudo_bout_id,bin_start_s)`. Neuronal columns are saved
 neuron_column positions, linked to exact original IDs by neuron_axis. The complete
-extraction is converted to fixed 100 ms windows before selecting the fitting
-interval. Baseline subtraction uses original counts per bout/neuron; no smoothing
+extraction is converted to fixed-width onset-anchored windows (default 100 ms)
+before selecting the fitting interval. Partial edge windows are omitted from
+analysis and reported as binned_window_s/unused_edge_s; extraction bounds need
+not be multiples of the analysis width. Baseline subtraction uses all original
+counts per bout/neuron, including unused analysis edges; no smoothing
 or variance standardization is applied. The fitting interval can cross movement
 onset and must align to complete bins. Baseline is separately configurable.
 

@@ -25,7 +25,8 @@ def prepare_population_windows(population, *, parameters, neuron_axis, bin_width
                                baseline_window_s=(-1., -.7), bout_metadata=None):
     """Bin the entire extraction once; keep time selection separate from bin width.
 
-    The onset-anchored grid contains complete half-open bins. Baseline subtraction
+    The onset-anchored grid contains complete half-open bins; partial extraction
+    edges are unused for analysis and reported in settings. Baseline subtraction
     uses each pseudobout/neuron's own original counts; the optional baseline is
     pre-onset and inside extraction, independent of the later fitting interval.
     No smoothing, scaling, fitting or averaging across pseudobouts occurs here.
@@ -34,9 +35,12 @@ def prepare_population_windows(population, *, parameters, neuron_axis, bin_width
         raise ValueError("Population needs unique full pseudobout keys.")
     dt = parameters["DT"]
     edges = window_bin_offsets(parameters["window_s"], dt)
-    width = window_bin_offsets((0, bin_width_s), dt)[1]
-    if edges[0] % width or edges[1] % width:
-        raise ValueError("Extraction bounds must align to the onset-anchored analysis-bin grid.")
+    width = int(window_bin_offsets((0, bin_width_s), dt)[1])
+    # Integer ceil/floor handles negative offsets without floating-point rounding.
+    first = ((int(edges[0]) + width - 1) // width) * width
+    last = (int(edges[1]) // width) * width
+    if last - first < width:
+        raise ValueError("No complete onset-anchored analysis bin fits inside the extraction.")
     n_native = int(edges[1]) - int(edges[0])
     if n_native != parameters["n_time_bins"]:
         raise ValueError("Saved time-bin count disagrees with DT/window.")
@@ -50,15 +54,17 @@ def prepare_population_windows(population, *, parameters, neuron_axis, bin_width
         baseline_edges = window_bin_offsets(baseline_window_s, dt, "baseline_window_s")
         if baseline_edges[0] < edges[0] or baseline_edges[1] > min(edges[1], 0):
             raise ValueError("Baseline must be pre-onset and inside extraction.")
-    n_windows = n_native // int(width)
-    bin_edges = np.round(np.arange(int(edges[0]), int(edges[1]) + 1, int(width)) * dt, 12)
+    n_windows = (last - first) // width
+    start_offset, stop_offset = first - int(edges[0]), last - int(edges[0])
+    bin_edges = np.round(np.arange(first, last + 1, width) * dt, 12)
     raw = np.empty((n_bouts * n_windows, n_neurons))
     baselines = np.empty((n_bouts, n_neurons)) if baseline_edges is not None else None
     for i, counts in enumerate(population["spike_counts"]):
         if (not isinstance(counts, np.ndarray) or counts.shape != (n_neurons, n_native)
                 or counts.dtype.kind not in "biuf" or not np.isfinite(counts).all() or (counts < 0).any()):
             raise ValueError("Invalid count array or dimensions in the saved population.")
-        raw[i*n_windows:(i+1)*n_windows] = counts.reshape(n_neurons, n_windows, int(width)).sum(axis=-1).T / bin_width_s
+        analysis_counts = counts[:, start_offset:stop_offset]
+        raw[i*n_windows:(i+1)*n_windows] = analysis_counts.reshape(n_neurons, n_windows, width).sum(axis=-1).T / bin_width_s
         if baseline_edges is not None:
             start, stop = baseline_edges - edges[0]
             baselines[i] = counts[:, start:stop].sum(axis=-1) / ((stop - start) * dt)
@@ -82,6 +88,8 @@ def prepare_population_windows(population, *, parameters, neuron_axis, bin_width
         data["baseline_subtracted"] = pd.DataFrame(corrected, index=labels.index, columns=columns)
     return dict(data=data, labels=labels, neuron_axis=neuron_axis.copy(),
                 settings=dict(bin_width_s=float(bin_width_s), extraction_window_s=list(parameters["window_s"]),
+                              binned_window_s=[float(bin_edges[0]), float(bin_edges[-1])],
+                              unused_edge_s=[start_offset * float(dt), (n_native - stop_offset) * float(dt)],
                               baseline_window_s=None if baseline_window_s is None else list(baseline_window_s),
                               DT=float(dt), n_windows_per_bout=n_windows))
 

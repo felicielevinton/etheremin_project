@@ -63,6 +63,42 @@ class PopulationLatentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inside"):
             fit_shared_latent_spaces(prepared, methods=("PCA",), fit_window_s=(-1.3, .2))
 
+    def test_500ms_bins_use_complete_onset_grid_and_keep_full_extraction_baseline(self):
+        prepared = prepare_population_windows(
+            self.population, parameters=self.parameters, neuron_axis=self.axis,
+            bin_width_s=.5, baseline_window_s=(-1.2, -1.0))
+        raw = prepared["data"]["raw"]
+        self.assertEqual(raw.shape, (8*4, 3))
+        self.assertEqual(prepared["settings"]["binned_window_s"], [-1., 1.])
+        np.testing.assert_allclose(prepared["settings"]["unused_edge_s"], [.2, .2])
+        np.testing.assert_array_equal(raw.index.get_level_values("bin_start_s")[:4], [-1, -.5, 0, .5])
+        np.testing.assert_array_equal(prepared["labels"].bin_end_s[:4], [-.5, 0, .5, 1])
+        counts = self.population.iloc[0].spike_counts
+        expected = np.stack([counts[:, 4:14].sum(axis=1), counts[:, 14:24].sum(axis=1),
+                             counts[:, 24:34].sum(axis=1), counts[:, 34:44].sum(axis=1)]) / .5
+        np.testing.assert_array_equal(raw.iloc[:4], expected)
+        # This baseline lies entirely in an unused analysis edge, but its raw
+        # samples must still contribute to baseline correction.
+        baseline = counts[:, :4].sum(axis=1) / .2
+        np.testing.assert_allclose(prepared["data"]["baseline_subtracted"].iloc[:4], expected-baseline, atol=1e-12)
+        bundle = fit_shared_latent_spaces(prepared, methods=("PCA",), fit_window_s=(-.5, 0))
+        self.assertEqual(bundle["n_fit_observations"], 8)
+        self.assertEqual(bundle["n_fit_pseudobouts"], 8)
+        self.assertEqual(bundle["n_projected_observations"], 24)
+
+    def test_partial_edges_are_trimmed_on_either_side_and_no_complete_bin_is_clear(self):
+        # A pre-onset-only extraction: floor(-.1 / .5) must yield -.5, not 0.
+        population = self.population.copy()
+        population["spike_counts"] = [x[:, :22] for x in population.spike_counts]
+        parameters = {**self.parameters, "window_s": [-1.2, -.1], "n_time_bins": 22}
+        prepared = prepare_population_windows(population, parameters=parameters, neuron_axis=self.axis,
+                                               bin_width_s=.5, baseline_window_s=None)
+        self.assertEqual(prepared["settings"]["binned_window_s"], [-1., -.5])
+        np.testing.assert_allclose(prepared["settings"]["unused_edge_s"], [.2, .4])
+        with self.assertRaisesRegex(ValueError, "No complete"):
+            prepare_population_windows(self.population, parameters=self.parameters, neuron_axis=self.axis,
+                                       bin_width_s=2.5, baseline_window_s=None)
+
     def test_joint_pca_center_is_fitted_once_and_used_for_all_other_windows(self):
         prepared = self.prepare()
         bundle = fit_shared_latent_spaces(prepared, methods=("PCA",))

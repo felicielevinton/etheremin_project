@@ -219,7 +219,12 @@
   other pseudobout metadata annotate labels; no behavioral label enters fitting.
 - BIN_WIDTH_S=.1 is independent of FIT_WINDOW_S (default[-.5,0), five windows;
   [-1,.2) gives twelve). Require complete bins, grid-aligned bounds inside extraction.
-  FIT_CONDITIONS defaults(0,1); (0,) learns tracking axes and projects playback.
+  Extraction edges need not align to BIN_WIDTH_S: retain complete onset-anchored
+  bins inside extraction and report binned_window_s and unused_edge_s. A 500 ms
+  width on [-1.2,1.2) yields four bins over [-1,1); fitting [-.5,0) uses one per
+  pseudobout. Partial analysis edges remain available to raw baseline calculation.
+  Reject widths with no complete bin. FIT_CONDITIONS defaults(0,1); (0,) learns
+  tracking axes and projects playback.
   Raw and optional baseline-subtracted modes use each bout/neuron's own unsmoothed
   baseline counts. BASELINE_WINDOW_S defaults[-1,-.7); it must be pre-onset and inside
   extraction, independent of fit range. Report baseline/fit overlap if the user
