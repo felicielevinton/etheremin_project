@@ -169,6 +169,98 @@
   actual per-source matching values, is_reference, target switching, metadata-only
   reuse, invalid IDs/labels/shapes/counts, changed sources, corruption and cleanup.
 
+## Pseudopopulation PSTHs by early speed
+
+- `03-pooled-bouts-analyses/pseudopopulation_psth.ipynb` loads the explicit saved
+  combined population and plots tracking/playback x target-category panels.
+  Helpers live in `00-utils/pseudopopulation_psth.py`; no extraction/rematching.
+- User chose each pseudobout's median early_mean_speed across contributing sessions,
+  with each session weighted once. Preserve full pseudobout keys; source metadata
+  stays authoritative. Show source-speed IQR to expose within-pseudobout mismatch.
+- User explicitly requires ONE common speed split for ALL panels. Estimate common
+  quantile edges once over all pseudobouts; never fit edges separately by condition
+  or target category. Colors and histogram bins are shared too. Tied speeds are
+  never divided by rank. Bins are left-inclusive/right-exclusive, final upper inclusive.
+- Default automatic mode chooses the largest split <= MAX_SPEED_GROUPS=3 with
+  >= MIN_BOUTS_PER_SPEED_GROUP=10 in every condition/category/speed cell. This is
+  a descriptive display rule, not a power guarantee. N_SPEED_GROUPS permits an
+  explicit common count; SPEED_EDGES permits explicit common edges. Report sparse
+  and empty cells. If no split meets the minimum, retain one group and flag it.
+- Initial data choose two groups, cutoff 3.58915538 position units/s: tracking
+  left/right 31/24 each, playback left 26/29 and right 22/33. Common three-group
+  quantiles leave 9 tracking-left high-speed bouts, below the default minimum.
+- Average bouts within each neuron/group, then weight all 1,036 neurons equally.
+  SEM shading is across neuron mean PSTHs, not bouts or independent animals.
+  Defaults mirror existing PSTHs: native .005 s bins, each bout/neuron's own raw
+  baseline [-1,-.7), Gaussian sigma .01 s, display [-.5,1). None baseline gives
+  raw rates; zero sigma disables smoothing. Smooth the full extraction before
+  display cropping; symmetric smoothing can spread responses across onset.
+- Notebook retains executed speed-distribution/PSTH figures and in-memory exact
+  summaries, group membership and per-neuron traces. Counts load once per explicit
+  saved path. No new derived data files or models. Tests cover session medians,
+  shared boundaries, sparse categories/ties, neuron weighting, baseline, SEM and plots.
+
+## Shared pseudopopulation latent spaces
+
+- `03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb` adapts PCA/UMAP
+  to the combined population. User accepted a shared tracking/playback fit initially;
+  both direction categories enter fitting, labels only annotate the results.
+  Condition differences may dominate leading PCs. Show condition-colored and
+  direction-colored views of the same coordinates. Independent raw/corrected modes
+  have different axes; condition panels within each mode share axes and limits.
+- `00-utils/pseudopopulation_latent.py` separates fixed-width temporal preparation,
+  fitting, projection, saved runs and plotting. Existing premotor helpers stay intact.
+  Bin the full [-1.2,1.2) extraction into onset-anchored 100 ms count-derived rates:
+  24 windows/pseudobout, 5,280 observations x 1,036 neurons. No Gaussian smoothing,
+  neuron variance normalization or hidden PCA preprocessing of UMAP.
+- Observations use the unique four-part index
+  (condition,target_category,pseudo_bout_id,bin_start_s). Integer neuron_column
+  features follow the saved neuron_axis exactly. Source-session median speed and
+  other pseudobout metadata annotate labels; no behavioral label enters fitting.
+- BIN_WIDTH_S=.1 is independent of FIT_WINDOW_S (default[-.5,0), five windows;
+  [-1,.2) gives twelve). Require complete bins, grid-aligned bounds inside extraction.
+  FIT_CONDITIONS defaults(0,1); (0,) learns tracking axes and projects playback.
+  Raw and optional baseline-subtracted modes use each bout/neuron's own unsmoothed
+  baseline counts. BASELINE_WINDOW_S defaults[-1,-.7); it must be pre-onset and inside
+  extraction, independent of fit range. Report baseline/fit overlap if the user
+  includes baseline bins in a broad analysis rather than silently changing baseline.
+- Fit only selected rows and project all others with the same model/mean. Fitted
+  UMAP rows retain fit_transform coordinates; only other rows call transform.
+  UMAP uses 3D, Euclidean, 30 neighbors, min_dist .1, seed42, init=random, n_jobs1,
+  compatibility_layout=True. PCA uses full SVD without whitening, all components
+  by default. Optional RUN_ICA=False initially; FastICA uses a limited component
+  count, whitening and a seed; nonconvergence is an error.
+- Default VIEW_WINDOW_S equals FIT_WINDOW_S; other complete windows can be shown
+  as projections. Hover exposes full keys, bin intervals and is_fit_observation.
+  User removed the per-bin mean points/trajectories: notebook plots individual
+  observations only, passing show_trajectories=False to both plotting helpers.
+  Static 2D and rotatable 3D views use selectable components;
+  direction Left=blue/Right=red, condition Tracking=red/Playback=black.
+- User also requested left/right views with tracking and playback overlaid. The
+  notebook adds static 2D and rotatable 3D "Tracking + Playback together" views
+  for every method/mode, alongside separate condition panels. Plot-only helpers
+  live in `00-utils/pseudopopulation_latent_views.py`; they reuse saved coordinates,
+  retain condition/full-key hover metadata and add no per-bin means or refitting.
+- At the user's later request, notebook section 6 separately averages saved PC1
+  scores over pseudobouts per 100 ms bin: left/right curves overlaid in tracking,
+  playback and combined panels, for raw/corrected modes. This does not restore
+  means on latent scatterplots. `PC1_TIME_WINDOW_S=None` shows all saved bins,
+  including projections outside the shaded fitting interval. No additional score
+  baseline, smoothing or PCA fitting. SEM is across pseudobouts; combined panels
+  preserve both conditions' distinct full keys. Exact summaries stay in memory;
+  a PNG is saved under views/. Preserve the user's current notebook settings
+  (baseline was changed to [-.7,-.5) after initial fitting).
+- Save models/labeled coordinates, parameters and a checksummed manifest beneath
+  the population's `analyses/latent_spaces/latent_<width>ms__fit<start>_<stop>__<digest>/`.
+  Identity binds source hashes, actual prepared values/labels/neuron order, settings,
+  implementation and versions. Verified existing runs are reused. An unseeded run
+  gets a separate realization ID. PNG/offline HTML views are under views/ with a
+  digest of display settings; plotting does not refit.
+- Synthetic tests verify native count/baseline arithmetic, complete observation
+  identities, positive fit endpoints, fixed bin width, shared fit means, no fit
+  contribution from outside-window observations, tracking-only projection, UMAP
+  fit-versus-transform rows, optional ICA, cache integrity and shared plot axes.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and

@@ -65,6 +65,45 @@ no reference table or separate reference-value columns are added to neural outpu
 overlap checks; keep a pseudobout's windows together and fit neural preprocessing
 on training data only. No decoder is fitted during assembly.
 
+## Pseudopopulation PSTH summaries
+
+The separate [pseudopopulation PSTH notebook](03-pooled-bouts-analyses/pseudopopulation_psth.ipynb)
+uses a session-weighted median early speed per full pseudobout key, then assigns
+one common set of speed intervals across all condition/target categories.
+`speed_grouping["assignments"]` retains source-speed summaries and group IDs;
+`counts` reports every category/group cell and `groups` records exact boundaries.
+PSTH means average bouts within neurons before equally averaging neurons. The
+in-memory PSTH summary uses `(condition,target_category,speed_group,time_s)` and
+stores mean_rate, sem_neurons, n_pseudobouts and n_neurons. SEM is across neuron
+mean traces. These descriptive outputs do not modify the saved raw population.
+
+## Shared pseudopopulation latent spaces
+
+The [shared population latent notebook](03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb)
+uses aligned neural/label DataFrames with the four-part index
+`(condition,target_category,pseudo_bout_id,bin_start_s)`. Neuronal columns are saved
+neuron_column positions, linked to exact original IDs by neuron_axis. The complete
+extraction is converted to fixed 100 ms windows before selecting the fitting
+interval. Baseline subtraction uses original counts per bout/neuron; no smoothing
+or variance standardization is applied. The fitting interval can cross movement
+onset and must align to complete bins. Baseline is separately configurable.
+
+Each method/activity mode has one model shared across conditions/directions. Labels
+only color results. All time windows retain coordinates; is_fit_observation identifies
+which entered fitting. Fitted UMAP rows keep their learned coordinates and other rows
+use transform. Source-bound runs save models/labeled coordinates in latent_spaces.pkl,
+parameters.json and manifest.json under the population's analyses/latent_spaces/.
+Plot files live in views/; plots show individual observations without per-bin
+mean points or trajectories.
+Direction-colored views include separate condition panels and a combined
+Tracking + Playback together panel, using the same fitted coordinates.
+The PC1 time-course section averages these saved scores per direction/time bin,
+separately by condition and combined. Its in-memory summary is indexed by
+`(mode,panel,target_category,bin_start_s)` with mean_score, sem_score,
+n_pseudobouts, bin endpoints/centers and n_fit_observations. SEM is across
+pseudobouts. Projection outside the fitted interval uses the existing PCA basis;
+there is no extra score baseline or refitting.
+
 ## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and

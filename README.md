@@ -10,7 +10,7 @@ the analysis map, notebook purposes, prerequisites, saved results and planned wo
   comparisons of their scores, and neuron-type composition.
 - `movement_bouts/03-pooled-bouts-analyses/`: population PSTHs, bout-matching
   exploration, saved matching indices, reusable neural extraction and
-  neural pseudopopulation assembly.
+  neural pseudopopulation assembly, descriptive PSTHs and shared PCA/UMAP spaces.
 - `movement_bouts/00-utils/`: shared analysis helpers and tests.
 - `notebooks/`: earlier data loading and exploratory analyses
   ([explore_data.ipynb](notebooks/explore_data.ipynb),
