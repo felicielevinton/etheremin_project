@@ -107,6 +107,33 @@ n_pseudobouts, bin endpoints/centers and n_fit_observations. SEM is across
 pseudobouts. Projection outside the fitted interval uses the existing PCA basis;
 there is no extra score baseline or refitting.
 
+## Held-out early-speed ridge decoding
+
+[early_mean_speed_ridge.ipynb](05-early-speed-pseudopopulation/early_mean_speed_ridge.ipynb)
+uses the same prepared neural observations without PCA. Each selected bin is a
+separate model; full pseudobout keys define 50 repeated 80/20 splits per condition,
+stratified by saved target categories. Raw/corrected modes and all bins share split
+membership, five-fold inner validation assignments and training-speed permutations.
+StandardScaler and alpha selection use training rows only. Nulls shuffle training
+speeds across categories within condition and retune alpha; test targets remain original.
+
+The target is equal-session median `early_mean_speed`. In each population's
+`analyses/ridge_decoding/ridge_.../`, `ridge_results.pkl` contains:
+
+| Table | Identity and contents |
+| --- | --- |
+| `scores` | Unique repeat/condition/mode/bin_start_s/fit_kind/partition; MAE, R2, chosen alpha, inner CV MAE, training-mean dummy scores and sample/neuron counts |
+| `predictions` | Same fit identity plus full target_category/pseudo_bout_id key; speed_true, speed_scored and speed_predicted |
+| `splits` | Unique repeat/full pseudobout key; partition, true/permuted training speed, shuffled target's source key, inner validation fold and seeds |
+| `neuron_axis` | Exact original feature-axis identities, unchanged from neural assembly |
+
+`speed_true` is always original; `speed_scored` differs only for shuffled training
+rows. Test predictions and metrics always use original speeds. Inner fold -1 marks
+held-out test rows. Models are reproducible from saved sources, assignments, alphas
+and code fingerprints; per-repeat estimator objects are not stored. `scores.csv`,
+parameters and a checksummed manifest accompany the bundle; plot PNGs live in views/.
+Repeated splits describe split variability, not independent samples or experiments.
+
 ## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and

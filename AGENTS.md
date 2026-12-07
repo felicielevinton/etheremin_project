@@ -29,7 +29,7 @@
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
 - Folder 03 groups bout-matching exploration, saved matching-index construction
-  and neural assembly with pooled analyses. Decoding remains planned.
+  and neural assembly with pooled analyses. Early-speed ridge decoding lives in 05.
   Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
@@ -280,6 +280,37 @@
   identities, positive fit endpoints, fixed bin width, shared fit means, no fit
   contribution from outside-window observations, tracking-only projection, UMAP
   fit-versus-transform rows, optional ICA, cache integrity and shared plot axes.
+
+## Early-speed pseudopopulation ridge decoding
+
+- `05-early-speed-pseudopopulation/early_mean_speed_ridge.ipynb` predicts the
+  equal-session median early speed directly from all saved neurons, without PCA.
+  Four groups are Tracking/Playback x raw/baseline_subtracted (not slow/fast).
+  Initial settings: 500 ms bins, analysis[-.5,0), baseline[-.7,-.5), 50 repeats,
+  80/20 train/test, seed42, nine positive log-spaced alphas from 1e-3 to 1e5.
+- `00-utils/pseudopopulation_ridge.py` splits full pseudobout keys within condition,
+  stratified by saved speed categories. Current per-condition split is 96 train /
+  24 test. Reuse exact outer splits and inner five-fold category-stratified CV
+  assignments across all modes/bins. StandardScaler is inside the Ridge pipeline,
+  fitted on each inner training fold and refitted only on outer training rows.
+  Alpha minimizes inner validation MAE; outer test labels never tune parameters.
+- Each split has one training-speed permutation across categories within condition,
+  shared across raw/corrected modes and bins. Refit and retune the null separately;
+  test targets stay original. Training metrics use fitted (permuted for null)
+  targets, with original targets also retained in prediction rows. Save exact
+  source pseudobout keys for permutations and inner validation-fold membership.
+- Report test MAE/R2 and paired shuffle improvement for four groups; keep training
+  and constant-training-mean diagnostics. Time curves show mean and 16–84% repeat
+  ranges, not confidence intervals. Overlapping repeats are not independent N;
+  inference is conditional on this saved pseudopopulation realization.
+- Verified source/settings/prepared-values/implementation/version-bound results
+  live under population `analyses/ridge_decoding/ridge_<width>ms__window<start>_<end>__<digest>/`.
+  Save ridge_results.pkl (scores/predictions/splits/neuron_axis/settings), scores.csv,
+  parameters.json and a checksummed manifest; PNGs under views/. Existing verified
+  runs are reused, conflicting/corrupt outputs are not overwritten.
+- `test_pseudopopulation_ridge.py` checks complete identities, no train/test reuse,
+  common split/permutation membership, train-only scaling, actual metric arithmetic,
+  known-signal recovery, determinism, input validation, saved integrity and plots.
 
 ## Focused UMAP comparison
 

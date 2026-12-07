@@ -14,7 +14,7 @@ the analysis map, notebook purposes, prerequisites, saved results and planned wo
 - `movement_bouts/04-left-right-pseudopopulation/`: left/right latent-space
   analyses, PC time courses and future follow-ups.
 - `movement_bouts/05-early-speed-pseudopopulation/`: early-speed latent-space
-  analyses, PC time courses and future follow-ups.
+  analyses, PC time courses and held-out all-neuron ridge decoding.
 - `movement_bouts/00-utils/`: shared analysis helpers and tests.
 - `notebooks/`: earlier data loading and exploratory analyses
   ([explore_data.ipynb](notebooks/explore_data.ipynb),

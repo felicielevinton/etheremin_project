@@ -7,7 +7,7 @@ in 04, and early-speed population analyses in 05. Each analysis workstream leave
 room for its future follow-ups. Future changes to bout definitions belong in 01;
 behavioral exploration specifically for
 matching belongs in 03. They are not instructions to rerun every notebook in order.
-All 18 notebooks below already exist. Planned work is
+All 19 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -137,6 +137,7 @@ Shared matching, extraction and assembly stay in 03. See the
 | Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
 | --- | --- | --- | --- |
 | [early_mean_speed_latent_spaces.ipynb](05-early-speed-pseudopopulation/early_mean_speed_latent_spaces.ipynb) | Shared tracking/playback PCA/UMAP, saved speed-category views and PC1 time courses; copied from the left/right workflow with the same temporal settings. | Saved early-mean-speed neural population assembled in 03. Uses its existing category labels without a new speed split. | Models and coordinates under this population's `analyses/latent_spaces/`, with PNG and offline HTML views. |
+| [early_mean_speed_ridge.ipynb](05-early-speed-pseudopopulation/early_mean_speed_ridge.ipynb) | All-neuron ridge prediction of median early speed, separately by condition and raw/corrected mode; 50 stratified 80/20 splits with paired training-label shuffles, training-only scaling and inner CV. | Saved early-speed neural population; configurable bin width, analysis interval, baseline and alpha grid. No PCA prerequisite. | Source/settings-bound `analyses/ridge_decoding/ridge_.../` runs: scores, individual predictions, exact splits/permutations, neuron axis, checksums and paired/time-course figures. |
 
 ## Data locations and dependencies
 
@@ -228,6 +229,8 @@ Shared Python files and tests live in [00-utils/](00-utils/):
   PCA/UMAP/optional ICA fits, time selection, projection, saved runs and plotting.
 - `pseudopopulation_latent_views.py`: additional combined tracking/playback views
   colored by left/right, using saved coordinates without refitting.
+- `pseudopopulation_ridge.py`: paired held-out all-neuron speed decoding,
+  training-only scaling/alpha selection, saved splits, predictions and score plots.
 - `test_*.py`: existing checks, including tests that execute notebook cells.
 
 Run from the repository root:

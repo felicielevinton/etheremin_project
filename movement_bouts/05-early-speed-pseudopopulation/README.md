@@ -8,6 +8,14 @@ It uses the saved speed-matched population: two common speed categories, 60 bout
 per category/condition, 43 session entries and 823 neurons. Category boundaries
 come from the matching run; the analysis does not split speed again.
 
+Run [early_mean_speed_ridge.ipynb](early_mean_speed_ridge.ipynb) to predict each
+pseudobout's session-median speed directly from all neurons. It compares tracking
+and playback in raw and baseline-subtracted modes, with 50 paired real/shuffled
+80/20 splits per time bin. Scaling and five-fold alpha selection use training
+data only. Held-out MAE/R², paired improvements, individual predictions and exact
+split/shuffle assignments are saved under `analyses/ridge_decoding/` within the
+selected population. Repeated splits describe variability, not independent N.
+
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in
 [00-utils](../00-utils/). Saved data remain under explicit target-specific runs
@@ -16,3 +24,5 @@ in the workspace data directory.
 Check `POPULATION_DIR`, `BIN_WIDTH_S`, `FIT_WINDOW_S` and `BASELINE_WINDOW_S` before
 running. Models and figures are saved beneath that population's
 `analyses/latent_spaces/` directory.
+For ridge, choose `ANALYSIS_WINDOW_S` instead of `FIT_WINDOW_S`; every selected
+complete bin gets a separate model. The default is the 500 ms pre-onset bin.
