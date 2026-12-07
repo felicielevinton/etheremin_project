@@ -1,8 +1,11 @@
 # Movement-bout notebook index
 
 This is the starting point for the movement-bout analyses. The numbered folders
-group notebooks by the question they answer; they are not instructions to rerun
-every notebook in order. All 11 notebooks below already exist. Planned work is
+represent workstreams/phases: defining and exploring bouts in 01, session-wise
+neural analyses in 02, and pooled/matching/pseudopopulation work in 03. Future
+changes to bout definitions belong in 01; behavioral exploration specifically for
+matching belongs in 03. They are not instructions to rerun every notebook in order.
+All 17 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -33,8 +36,8 @@ for the module inventory and test command.
 
 ## 01 — Quantifying movement bouts
 
-Behavioral definitions, detection and characterization, before choosing neural
-analysis or matching strategies.
+Behavioral definitions, detection and characterization. The pseudopopulation
+selection and matching workflow is grouped in folder 03 below.
 
 | Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
 | --- | --- | --- | --- |
@@ -83,16 +86,32 @@ bout's five time windows are not five independent bouts.
 
 ## 03 — Pooled-bout analyses
 
-These notebooks combine recorded neurons across sessions. Each neuron's mean
-response still uses **only bouts recorded in its own session**. Neuron means are
-then averaged with equal neuron weight, so sessions with more neurons contribute
-more units. This folder currently contains population summaries, not constructed
-pseudobouts or held-out decoders.
+Population PSTHs and the pseudopopulation workflow live together here.
+Start with **bout-matching-exploration** to choose a population, then use
+**build_bout_matching_index** to construct and save assignments. Use
+**extract_bout_neural_activity** for shared raw-count extraction with a configurable
+pre/post-onset window. Regenerate matching against that exact extraction, then
+use **build_neural_pseudopopulation** to assemble the raw count arrays.
+**pseudopopulation_psth** displays those saved responses by condition, target
+category and common speed groups.
+**pseudopopulation_latent_spaces** prepares fixed 100 ms windows and fits shared
+tracking/playback PCA/UMAP coordinates to inspect left/right responses.
+
+For population PSTHs, each neuron's mean uses only its own session's bouts, then
+recorded neurons are averaged equally. Matching indices instead preserve individual
+bout identities. Neural pseudopopulation arrays are assembled in a combined table;
+held-out decoders remain planned.
 
 | Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
 | --- | --- | --- | --- |
 | [perimotor_psth.ipynb](03-pooled-bouts-analyses/perimotor_psth.ipynb) | Single-neuron PSTH/raster browser, overall population PSTHs and population PSTHs by neuron type. Placed here because it also provides the pooled population views. | Saved bouts and original counts/IDs; classifications for the neuron-type section. | Notebook figures and in-memory neuron means; no derived data files. |
 | [early_speed_population_psth.ipynb](03-pooled-bouts-analyses/early_speed_population_psth.ipynb) | Population PSTHs by early mean speed, peak speed or peak latency; 100 ms activity heatmaps and an interval selector. | Saved bout/session tables with the selected early feature and original counts/IDs. Set `SESSION_INDICES=[idx]` for one session, or `None` for all. | Notebook figures and in-memory per-unit/group means, coverage and binned summaries; no derived data files. |
+| [bout-matching-exploration.ipynb](03-pooled-bouts-analyses/bout-matching-exploration.ipynb) | Explore category counts and choose a common minimum-bout threshold; inspect neurons retained and animal/headstage coverage before matching. Configurable targets, matching variables and tracking/playback modes. | Saved bout/session tables, extraction parameters and saved neuron IDs. No spike arrays. | Executed previews and an in-memory selection with original candidate bout IDs, exact neuron membership and provenance. No data files or matches are written. |
+| [build_bout_matching_index.ipynb](03-pooled-bouts-analyses/build_bout_matching_index.ipynb) | Build separate tracking/playback matching indices using categorical constraints, shared-SD Gaussian-product similarities and optimal assignments without reuse. Inspect references, scores and behavioral distributions. | Saved AC bout/session tables, neuron IDs and extraction metadata/exclusions. Runs independently of the coverage explorer; re-enter its chosen cutoff. Streams source fingerprints without loading spike arrays. | Named runs under `data/derived/pseudopopulation/runs/`: manifests, selection snapshot, seed-specific `matching.pkl` and diagnostic PNGs. No neural pseudopopulation arrays. |
+| [extract_bout_neural_activity.ipynb](03-pooled-bouts-analyses/extract_bout_neural_activity.ipynb) | Small parameter/call notebook for reusable native count extraction; defaults to [-1.2, +1.2) s. Optional coverage/exclusion plot. | Saved bout/session tables and parameters plus original counts/IDs. Optional saved session subset; no matching target required. | Shared immutable `data/derived/bout_neural_activity/extracted_<start>_<stop>_<digest>/` folders: counts, neuron IDs, exclusions, summary, parameters and checksummed manifest. Returns metadata by default. |
+| [build_neural_pseudopopulation.ipynb](03-pooled-bouts-analyses/build_neural_pseudopopulation.ipynb) | Assemble one raw-count table with explicit condition/target-category columns; inspect common neuron order and per-source behavioral values with is_reference. | Explicit matching.pkl, its exact neural extraction and saved bout/session tables. Regenerate matching when changing extraction. | Matching realization's `neural_populations/extracted_<start>_<stop>__<digest>/`: pseudopopulation.pkl, source_metadata.pkl, neuron_axis.pkl, parameters.json and checksummed manifest.json. |
+| [pseudopopulation_psth.ipynb](03-pooled-bouts-analyses/pseudopopulation_psth.ipynb) | Four condition/category panels with the same speed cutoffs and colors. Each pseudobout uses median source-session speed; automatic group count respects the sparsest category/speed cell. Inspect counts, speed distributions and neuron-weighted mean PSTHs. | Explicit saved neural population folder. Metadata/group selection precedes loading count arrays; no original recordings or rematching. | Executed figures, exact means/SEMs, speed assignments and per-neuron traces in notebook memory; no new derived files. |
+| [pseudopopulation_latent_spaces.ipynb](03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb) | Shared tracking/playback PCA/UMAP for condition and left/right views. Fixed-width windows, flexible fitting interval and projections outside it; raw/corrected modes, variance curves and rotatable 3D plots. ICA is optional and disabled initially. | Explicit saved neural population folder. Select BIN_WIDTH_S, FIT_WINDOW_S and optional baseline; no new extraction or matching. | Source/settings-bound model and coordinate runs under the population's `analyses/latent_spaces/`; parameters, checksums, PNG and offline HTML views. |
 
 Population shading is SEM across recorded neuron PSTHs, not bouts or independent
 animals. Speed groups can have different contributing neurons/sessions. The
@@ -112,8 +131,10 @@ etheremin/
 │       ├── premotor_activity/
 │       │   ├── extracted_-1.2_0/               # Saved native premotor counts
 │       │   └── runs/                           # PCA/UMAP models and evaluations
+│       ├── bout_neural_activity/               # Shared pre/post-onset raw extractions
 │       ├── neuron_type_composition/
-│       └── umap_composition/
+│       ├── umap_composition/
+│       └── pseudopopulation/runs/               # Selection and behavioral matching indices
 └── etheremin_project/
     ├── .venv/
     └── movement_bouts/
@@ -131,6 +152,22 @@ etheremin/
 - **Saved PCA + original counts → PC time courses.**
 - **Saved neuron IDs + classifications → composition audit.**
 - **Composition audit + saved UMAP evaluations → composition associations.**
+- **Coverage settings + saved bout/extraction metadata → matching index.**
+- **Explicit matching index + its exact shared extraction → combined neural pseudopopulation.**
+
+Pseudopopulation matching outputs have one configuration folder named with target,
+matching variables, minimum count, balanced K and a source/settings digest. It holds
+`manifest.json` and `selection.pkl`; `realizations/seed_42/` holds `matching.pkl`,
+its manifest and diagnostics. Choose the exact matching path explicitly downstream.
+Tracking/playback are separate categories in that bundle and share a single saved
+neuron axis. Each saved headstage entry is matched independently; regions are explicit
+and the current source tables are AC-only. Different or corrupted runs are never overwritten.
+
+Each realization's `neural_populations/` subfolder links the assembled data to that
+matching index and extraction. All tracking/playback and target-category groups
+are rows in one table. Source metadata preserves every contributing bout's actual
+behavior and `is_reference`; no separate reference table is added. Shared raw counts
+remain in `bout_neural_activity/`. Select full pseudobout keys, not local IDs alone.
 
 Original bout/session IDs and neuron order are retained throughout. Saved models
 validate their source tables; changing settings or moving a notebook is different
@@ -139,12 +176,13 @@ for the data contract and [project guidance](../AGENTS.md) for detailed conventi
 
 ## Planned work
 
-- **01: `bout_matching.ipynb` — not created yet.** Study behavioral overlap,
-  bout counts by session/condition/speed, matching strategies and data retention.
-  Decide matching rules before constructing synthetic populations.
-- **03: pseudopopulation analyses — not implemented yet.** Assemble neurons
-  across sessions using behaviorally matched real bouts, preserving jointly
-  recorded neurons. Split real bouts before assembling training/test examples.
+- **03: matching sensitivity across realizations.** The separate index-building
+  notebook now implements scoring, assignments, diagnostics and saving. Future
+  comparisons can vary reference subsets or anchors; no similarity cutoff or reuse
+  is applied in the current implementation.
+- **03: pseudopopulation decoding — not implemented yet.** Assembly now preserves
+  jointly recorded neurons within each saved entry. With no source-bout reuse, split
+  by the full pseudobout key afterward and keep all its time windows together.
   This is the intended direction for future early-speed decoding and other analyses;
   decoder and target choices remain open.
 
@@ -153,9 +191,22 @@ for the data contract and [project guidance](../AGENTS.md) for detailed conventi
 Shared Python files and tests live in [00-utils/](00-utils/):
 
 - `utils.py`: bout detection/saving, premotor extraction, PCA and viewers.
+- `neural_extraction.py`: reusable pre/post-onset raw extraction, provenance,
+  verified reuse and metadata-only coverage plots; legacy extractors delegate here.
 - `evaluation.py`: label fits, score comparisons and composition associations.
 - `psth.py`, `pc_psth.py`: neuron and PC onset-aligned activity helpers.
 - `umap_analysis.py`: UMAP fitting and plotting.
+- `bout_matching.py`: categorical coverage, fixed population selection and cached threshold controls.
+- `pseudopopulation_matching.py`: extraction-availability screen, deterministic assignments,
+  index validation, quality diagnostics and immutable saved matching runs.
+- `pseudopopulation.py`: combined raw neural assembly, exact source checks, per-source
+  behavior/reference flags, fixed neuron order and verified metadata-only reload.
+- `pseudopopulation_psth.py`: session-median speed labels, common speed cutoffs,
+  count-aware group selection and neuron-weighted descriptive PSTHs.
+- `pseudopopulation_latent.py`: fixed-width population observations, shared
+  PCA/UMAP/optional ICA fits, time selection, projection, saved runs and plotting.
+- `pseudopopulation_latent_views.py`: additional combined tracking/playback views
+  colored by left/right, using saved coordinates without refitting.
 - `test_*.py`: existing checks, including tests that execute notebook cells.
 
 Run from the repository root:

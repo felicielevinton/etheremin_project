@@ -8,6 +8,10 @@
   `movement_bouts/02-session-wise-analyses/`, or `movement_bouts/03-pooled-bouts-analyses/`.
   Shared Python helpers and tests live in `movement_bouts/00-utils/`;
   the index and `ANALYSIS_DATA_FORMAT.md` remain in `movement_bouts/`.
+- User organizes numbered folders as workstreams/phases, not solely by input data
+  type. Folder 01 is the movement-bout exploration/definition workstream, including
+  future changes to bout definitions. Folder 03 holds work toward matching and
+  pseudopopulation construction, including behavior-only selection/exploration.
 - Use `.venv/Scripts/python.exe` from the repo. Notebook setup supports kernel working
   directories at the workspace, repo, movement_bouts or numbered notebook folders.
   Notebook setup locates `movement_bouts/00-utils/` and adds it to `sys.path`
@@ -16,11 +20,251 @@
   Add setup before imports when creating a notebook; do not rely on `../../data`.
 - The reorganization preserves notebook cell order, settings and saved outputs,
   and keeps all original/derived data in the workspace `data/` directory.
-- Bout matching in folder 01 and pseudopopulation decoding in folder 03 are planned,
-  not implemented. Existing pooled PSTHs average each neuron's own-session bouts
+- Folder 03 groups bout-matching exploration, saved matching-index construction
+  and neural assembly with pooled analyses. Decoding remains planned.
+  Existing pooled PSTHs average each neuron's own-session bouts
   first and then weight recorded neurons equally; they do not construct pseudobouts.
 - Run tests from the repo with `.venv/Scripts/python.exe -m unittest discover -s movement_bouts/00-utils`.
   Tests that execute notebook cells must use the new paths.
+
+## Bout coverage and threshold explorer
+
+- `movement_bouts/03-pooled-bouts-analyses/bout-matching-exploration.ipynb` reads current
+  bout/session tables and saved extraction neuron IDs/parameters only. Verify source
+  hashes with `validate_bout_sources`; no spike arrays, neural extraction or fitting.
+- Settings: TARGET_COLUMN, either TARGET_CATEGORIES (raw value -> label) or TARGET_EDGES
+  (left-closed/right-open), MATCH_COLUMNS, SESSION_INDICES, TRACKING_PLAYBACK_MODE
+  (`split`/`combined`), REQUIRE_SAME_SESSIONS_TRACKING_PLAYBACK. Default target is
+  initial_direction left/right; matching variables are early_mean_speed/initial_position.
+  Finite matching values and valid target/condition are required. No similarity score yet.
+- `00-utils/bout_matching.py` preserves original IDs/order, fills absent categories
+  and absent conditions with zero counts, and uses one integer threshold >=1,
+  inclusive in every required category. Shared split selection also requires both
+  conditions. Combined mode sums bouts within idx but counts each neuron's membership once.
+- User chose INITIAL_THRESHOLD=55 as the exploratory starting cutoff per required
+  category, balancing bout availability and neuron retention. This is not a power guarantee.
+- Category histograms have common bins/axes and no cutoff. The subsequent cached
+  slider/dropdown shows neurons retained/sessions kept/sessions removed with one red
+  vertical cutoff. Summaries are per dataset; do not sum split neuron totals.
+  The animal/headstage recap retains fixed initial denominators, including zeros;
+  no separate table aggregates session entries across an animal's headstages.
+- `selected_population` updates in place and retains settings/source fingerprints,
+  threshold, session decisions, original candidate bout IDs and exact neuron IDs.
+  Counts are behavioral eligibility before neural bounds, similarity or train/test
+  filtering. No matches or files are saved. Notebook has executed histograms and
+  an interactive threshold view; the redundant static threshold section was removed.
+- `00-utils/test_bout_matching.py` covers zeros, category boundaries, split/shared/
+  combined semantics, original IDs, fixed group denominators, threshold curves and
+  cached widget changes. The explorer counts saved session entries, not independent
+  animals/recording days.
+- User decision for the first matching implementation: treat each saved idx/headstage
+  entry separately. Skip cross-headstage physical-event alignment/auditing for now;
+  do not make that audit a prerequisite. Keep each entry's jointly recorded neurons
+  on its own selected real bout. This supersedes the earlier reviewer recommendation.
+- Verified current scope: all 80 saved bout/session entries are AC, so the cutoff-55
+  population is AC-only. Original FETA hs1 and HERCULE hs1 collections are PMC and
+  exist on disk, but are not included in the saved bout tables/extraction. Adding PMC
+  needs an explicit scope extension; never silently mix regions or relabel them.
+
+## Saved pseudopopulation matching indices
+
+- `movement_bouts/03-pooled-bouts-analyses/build_bout_matching_index.ipynb`
+  runs independently of the coverage explorer. Reproduce its chosen target, matching
+  variables, regions/session scope and MIN_ELIGIBLE_BOUTS (default55). Matching
+  requires split tracking/playback with shared sessions and neuron order. Conditions
+  and target categories are mandatory constraints, never pooled during assignment.
+- `00-utils/pseudopopulation_matching.py` screens saved extraction scope, half-open
+  neural bounds and saved exclusions before thresholding. No spike arrays are loaded;
+  the neural pickle is fingerprinted using streamed chunks. Assembly must validate arrays.
+- Balanced K is the actual smallest retained session/category/condition count.
+  Each category/condition chooses its smallest reference pool, ties by saved session
+  order; candidates are sorted by original bout ID, excess reference bouts sampled
+  with recorded default seed42. References occupy their own rows. Each saved idx
+  is independent; no cross-headstage alignment/audit prerequisite.
+- Shared sigma is sample SD (ddof1) over all retained eligible real bouts, once per
+  saved bout ID across conditions/categories. Constant variables contribute factor1.
+  Similarity is product(exp(-.5*((candidate-reference)/sigma)**2)); no rejection cutoff.
+  Rectangular linear_sum_assignment(maximize=True) maximizes SUM of similarities,
+  not median or summed log similarity. Every candidate is used at most once.
+- `matching_index`: original session idx columns; MultiIndex rows
+  (condition,target_category,pseudo_bout_id). Bundle also stores reference IDs/values,
+  per-variable signed/standardized differences and scores, per-entry total scores,
+  shared original neuron axis, candidate counts, selection, source hashes and versions.
+  Validators check original labels/membership, K, no reuse, references and neuron order.
+- Save under `data/derived/pseudopopulation/runs/{target}__match-{variables}__min...__k...__{digest}/`.
+  Root manifest/selection.pkl identify configuration; realizations/seed_42 contains
+  matching.pkl, its manifest and quality/mismatch/behavior PNGs. Reuse an identical
+  realization; refuse different/corrupt existing files. Never silently choose latest.
+- Notebook includes executed plots and a reload validation. No neural arrays or
+  decoder outputs are created. Diagnostics separate perfect anchor self-matches.
+  Build-first/split-after applies to saved bout IDs without reuse; keep all windows
+  of a pseudobout together and train neural preprocessing on training data only.
+- `test_pseudopopulation_matching.py` verifies brute-force optimality on tiny cases,
+  category/condition membership, no reuse, original IDs/axis, determinism, constant
+  variables, extraction bounds, save/reload and non-overwrite behavior.
+
+## Reusable neural extraction
+
+- `00-utils/neural_extraction.py` provides `extract_bout_neural_activity`, with
+  keyword parameters data_dir, bout_dir, output_root, window_s=(-1.2,1.2),
+  session_indices=None and load_counts=False. DT comes from saved bout parameters.
+  Preserve native count dtype/resolution, original bout IDs and original unit order.
+  Extract complete half-open windows only; report invalid onsets and recording bounds.
+- `03-pooled-bouts-analyses/extract_bout_neural_activity.ipynb` is a small reusable
+  parameter/call/optional-coverage-plot notebook. It extracts all bouts in the selected
+  saved session scope, without target filtering, matching or neural preprocessing.
+- Save shared extractions outside matching runs under
+  `data/derived/bout_neural_activity/extracted_<start>_<stop>_<digest>/`.
+  Each contains counts, neuron IDs, exclusions, session summary, parameters and a
+  manifest. Identity includes source/implementation hashes, settings and versions;
+  publish after source verification, reuse checksum-verified output, never overwrite
+  corrupt/incomplete output. Defaults return paths and small metadata, not spike arrays.
+- Extraction holds the compatible monolithic output table plus one raw collection
+  in memory (about 3.5 GB of arrays for the current full 480-bin scope, plus overhead).
+  Saving and hashing stream to files without a second full serialization buffer.
+- Legacy `utils.py` premotor extractors delegate to the generic core while retaining
+  their pre-onset-only signatures/policy. `prepare_pca_input` remains premotor-only.
+  Existing saved matching indices retain their explicit old extraction fingerprints;
+  regenerate matching using the intended extraction before neural assembly.
+- Tests cover exact slices/bounds, dtype/IDs/order, legacy policy, metadata-only reuse,
+  source changes, corrupt output and failure cleanup. Development uses synthetic
+  recordings; do not run the full real-data extraction as an implementation check.
+
+## Neural pseudopopulation assembly
+
+- `00-utils/pseudopopulation.py` provides `build_pseudopopulation` and
+  `load_pseudopopulation`. The notebook `03-pooled-bouts-analyses/build_neural_pseudopopulation.ipynb`
+  uses explicit matching_path, extraction_dir and bout_dir. Default load_counts=False
+  returns metadata/paths; counts are still assembled and saved.
+- User chose one combined DataFrame for all condition/target-category groups:
+  ordinary columns condition (0 tracking/1 playback), condition_name,
+  target_category, pseudo_bout_id and spike_counts. The RangeIndex is a row position;
+  semantic identity is the full (condition,target_category,pseudo_bout_id) key.
+  Equal local IDs across groups do not imply paired trials.
+- Concatenate each saved session's selected real bout along the exact saved neuron
+  axis. Preserve jointly recorded neurons, native count dtype/resolution and original
+  bout IDs. Each saved idx/headstage remains independent. No preprocessing or fitting.
+- Matching must use the exact extraction being assembled: window/metadata and
+  counts/IDs/exclusion fingerprints must agree. Regenerate matching when changing
+  extraction; its score is unchanged, eligibility is rescreened. Validate original
+  behavior/session identities, membership, no reuse, unit order, complete bounds,
+  array shapes and finite nonnegative integer-valued counts. Never drop/rematch rows.
+- Save beneath the matching realization's `neural_populations/extracted_<start>_<stop>__<digest>/`:
+  pseudopopulation.pkl, source_metadata.pkl, neuron_axis.pkl, parameters.json and
+  manifest.json. Verify source/output hashes, publish from staging, reuse verified
+  identical output and refuse corrupt/different output. Shared extraction stays outside.
+- source_metadata has one ordinary row per pseudobout x session: full pseudobout
+  key, idx, bout_id, all actual bout metadata (including matching variables),
+  window_start_bin/window_stop_bin, and is_reference. Exactly one reference per
+  pseudobout. User explicitly rejected an additional reference table or separate
+  reference-value columns in the neural output. Existing matching.pkl is unchanged
+  in format and still contains its own original reference/quality diagnostics.
+- Source intervals support later overlap checks. Keep every time window of a
+  pseudobout together in decoding and fit neural preprocessing on training data only.
+- Initial assembly uses the existing wide extraction `extracted_-1.2_1.2_d4dbff79bb17`.
+  Matching was regenerated against it as run `...__1af917c94c42`, seed42: 55 per
+  condition/category, 220 combined rows, 51 sessions, 1,036 neurons, 480 time bins.
+  The one boundary exclusion in the wide extraction does not reduce this population.
+- Synthetic tests verify exact concatenated neuron/time slices, categorical columns,
+  actual per-source matching values, is_reference, target switching, metadata-only
+  reuse, invalid IDs/labels/shapes/counts, changed sources, corruption and cleanup.
+
+## Pseudopopulation PSTHs by early speed
+
+- `03-pooled-bouts-analyses/pseudopopulation_psth.ipynb` loads the explicit saved
+  combined population and plots tracking/playback x target-category panels.
+  Helpers live in `00-utils/pseudopopulation_psth.py`; no extraction/rematching.
+- User chose each pseudobout's median early_mean_speed across contributing sessions,
+  with each session weighted once. Preserve full pseudobout keys; source metadata
+  stays authoritative. Show source-speed IQR to expose within-pseudobout mismatch.
+- User explicitly requires ONE common speed split for ALL panels. Estimate common
+  quantile edges once over all pseudobouts; never fit edges separately by condition
+  or target category. Colors and histogram bins are shared too. Tied speeds are
+  never divided by rank. Bins are left-inclusive/right-exclusive, final upper inclusive.
+- Default automatic mode chooses the largest split <= MAX_SPEED_GROUPS=3 with
+  >= MIN_BOUTS_PER_SPEED_GROUP=10 in every condition/category/speed cell. This is
+  a descriptive display rule, not a power guarantee. N_SPEED_GROUPS permits an
+  explicit common count; SPEED_EDGES permits explicit common edges. Report sparse
+  and empty cells. If no split meets the minimum, retain one group and flag it.
+- Initial data choose two groups, cutoff 3.58915538 position units/s: tracking
+  left/right 31/24 each, playback left 26/29 and right 22/33. Common three-group
+  quantiles leave 9 tracking-left high-speed bouts, below the default minimum.
+- Average bouts within each neuron/group, then weight all 1,036 neurons equally.
+  SEM shading is across neuron mean PSTHs, not bouts or independent animals.
+  Defaults mirror existing PSTHs: native .005 s bins, each bout/neuron's own raw
+  baseline [-1,-.7), Gaussian sigma .01 s, display [-.5,1). None baseline gives
+  raw rates; zero sigma disables smoothing. Smooth the full extraction before
+  display cropping; symmetric smoothing can spread responses across onset.
+- Notebook retains executed speed-distribution/PSTH figures and in-memory exact
+  summaries, group membership and per-neuron traces. Counts load once per explicit
+  saved path. No new derived data files or models. Tests cover session medians,
+  shared boundaries, sparse categories/ties, neuron weighting, baseline, SEM and plots.
+
+## Shared pseudopopulation latent spaces
+
+- `03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb` adapts PCA/UMAP
+  to the combined population. User accepted a shared tracking/playback fit initially;
+  both direction categories enter fitting, labels only annotate the results.
+  Condition differences may dominate leading PCs. Show condition-colored and
+  direction-colored views of the same coordinates. Independent raw/corrected modes
+  have different axes; condition panels within each mode share axes and limits.
+- `00-utils/pseudopopulation_latent.py` separates fixed-width temporal preparation,
+  fitting, projection, saved runs and plotting. Existing premotor helpers stay intact.
+  Bin the full [-1.2,1.2) extraction into onset-anchored 100 ms count-derived rates:
+  24 windows/pseudobout, 5,280 observations x 1,036 neurons. No Gaussian smoothing,
+  neuron variance normalization or hidden PCA preprocessing of UMAP.
+- Observations use the unique four-part index
+  (condition,target_category,pseudo_bout_id,bin_start_s). Integer neuron_column
+  features follow the saved neuron_axis exactly. Source-session median speed and
+  other pseudobout metadata annotate labels; no behavioral label enters fitting.
+- BIN_WIDTH_S=.1 is independent of FIT_WINDOW_S (default[-.5,0), five windows;
+  [-1,.2) gives twelve). Require complete bins, grid-aligned bounds inside extraction.
+  Extraction edges need not align to BIN_WIDTH_S: retain complete onset-anchored
+  bins inside extraction and report binned_window_s and unused_edge_s. A 500 ms
+  width on [-1.2,1.2) yields four bins over [-1,1); fitting [-.5,0) uses one per
+  pseudobout. Partial analysis edges remain available to raw baseline calculation.
+  Reject widths with no complete bin. FIT_CONDITIONS defaults(0,1); (0,) learns
+  tracking axes and projects playback.
+  Raw and optional baseline-subtracted modes use each bout/neuron's own unsmoothed
+  baseline counts. BASELINE_WINDOW_S defaults[-1,-.7); it must be pre-onset and inside
+  extraction, independent of fit range. Report baseline/fit overlap if the user
+  includes baseline bins in a broad analysis rather than silently changing baseline.
+- Fit only selected rows and project all others with the same model/mean. Fitted
+  UMAP rows retain fit_transform coordinates; only other rows call transform.
+  UMAP uses 3D, Euclidean, 30 neighbors, min_dist .1, seed42, init=random, n_jobs1,
+  compatibility_layout=True. PCA uses full SVD without whitening, all components
+  by default. Optional RUN_ICA=False initially; FastICA uses a limited component
+  count, whitening and a seed; nonconvergence is an error.
+- Default VIEW_WINDOW_S equals FIT_WINDOW_S; other complete windows can be shown
+  as projections. Hover exposes full keys, bin intervals and is_fit_observation.
+  User removed the per-bin mean points/trajectories: notebook plots individual
+  observations only, passing show_trajectories=False to both plotting helpers.
+  Static 2D and rotatable 3D views use selectable components;
+  direction Left=blue/Right=red, condition Tracking=red/Playback=black.
+- User also requested left/right views with tracking and playback overlaid. The
+  notebook adds static 2D and rotatable 3D "Tracking + Playback together" views
+  for every method/mode, alongside separate condition panels. Plot-only helpers
+  live in `00-utils/pseudopopulation_latent_views.py`; they reuse saved coordinates,
+  retain condition/full-key hover metadata and add no per-bin means or refitting.
+- At the user's later request, notebook section 6 separately averages saved PC1
+  scores over pseudobouts per 100 ms bin: left/right curves overlaid in tracking,
+  playback and combined panels, for raw/corrected modes. This does not restore
+  means on latent scatterplots. `PC1_TIME_WINDOW_S=None` shows all saved bins,
+  including projections outside the shaded fitting interval. No additional score
+  baseline, smoothing or PCA fitting. SEM is across pseudobouts; combined panels
+  preserve both conditions' distinct full keys. Exact summaries stay in memory;
+  a PNG is saved under views/. Preserve the user's current notebook settings
+  (baseline was changed to [-.7,-.5) after initial fitting).
+- Save models/labeled coordinates, parameters and a checksummed manifest beneath
+  the population's `analyses/latent_spaces/latent_<width>ms__fit<start>_<stop>__<digest>/`.
+  Identity binds source hashes, actual prepared values/labels/neuron order, settings,
+  implementation and versions. Verified existing runs are reused. An unseeded run
+  gets a separate realization ID. PNG/offline HTML views are under views/ with a
+  digest of display settings; plotting does not refit.
+- Synthetic tests verify native count/baseline arithmetic, complete observation
+  identities, positive fit endpoints, fixed bin width, shared fit means, no fit
+  contribution from outside-window observations, tracking-only projection, UMAP
+  fit-versus-transform rows, optional ICA, cache integrity and shared plot axes.
 
 ## Focused UMAP comparison
 

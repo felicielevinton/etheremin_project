@@ -5,12 +5,12 @@ the analysis map, notebook purposes, prerequisites, saved results and planned wo
 
 ## Repository map
 
-- `movement_bouts/01-quantifying-movement-bouts/`: detect and describe movements;
-  future work on matching bouts across recordings.
+- `movement_bouts/01-quantifying-movement-bouts/`: detect and describe movements.
 - `movement_bouts/02-session-wise-analyses/`: session-specific neural analyses,
   comparisons of their scores, and neuron-type composition.
-- `movement_bouts/03-pooled-bouts-analyses/`: population PSTHs across recordings;
-  future pseudopopulation analyses.
+- `movement_bouts/03-pooled-bouts-analyses/`: population PSTHs, bout-matching
+  exploration, saved matching indices, reusable neural extraction and
+  neural pseudopopulation assembly, descriptive PSTHs and shared PCA/UMAP spaces.
 - `movement_bouts/00-utils/`: shared analysis helpers and tests.
 - `notebooks/`: earlier data loading and exploratory analyses
   ([explore_data.ipynb](notebooks/explore_data.ipynb),

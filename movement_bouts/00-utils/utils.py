@@ -208,102 +208,23 @@ def _window_bins(window_s, dt, name):
 
 
 def extract_premotor_bouts(neural_data, session_bouts, *, dt, extraction_window_s):
-    """Extract one session into a table keyed by the original bout index.
-
-    Each spike_counts cell is an independent (neurons, time bins) array for
-    extraction_window_s, start-inclusive and end-exclusive relative to onset.
-    Retain original counts and bin width; analysis/baseline selection comes later.
-    Return (neuronal_bouts, excluded_bouts). The latter contains only reasons;
-    all behavioral metadata remains in the original movement_bouts table.
-    """
-    offsets = _window_bins(extraction_window_s, dt, "extraction_window_s")
-    if neural_data.ndim != 2:
-        raise ValueError("Neural data must have shape (neurons, time bins).")
-    if not session_bouts.index.is_unique:
-        raise ValueError("Movement-bout indices must be unique.")
-
-    onset_bins = session_bouts["onset_bin"].to_numpy(dtype=int)
-    start_bins = onset_bins + offsets[0]
-    stop_bins = onset_bins + offsets[1]
-    valid = (start_bins >= 0) & (onset_bins >= 0) & (onset_bins < neural_data.shape[1])
-
-    # Copy slices so the extracted windows do not retain the full recording.
-    neuronal_bouts = pd.DataFrame(
-        {"spike_counts": [
-            neural_data[:, start:stop].copy()
-            for start, stop in zip(start_bins[valid], stop_bins[valid])
-        ]},
-        index=session_bouts.index[valid],
+    """Legacy pre-onset entry point; shared extraction preserves IDs and counts."""
+    _window_bins(extraction_window_s, dt, "extraction_window_s")
+    from neural_extraction import extract_session_bout_counts
+    return extract_session_bout_counts(
+        neural_data, session_bouts, dt=dt, window_s=extraction_window_s,
     )
-    excluded_bouts = pd.DataFrame(
-        {"exclusion_reason": np.where(
-            start_bins[~valid] < 0,
-            "Extraction window starts before recording",
-            "Movement onset is outside recording",
-        )},
-        index=session_bouts.index[~valid],
-    )
-    return neuronal_bouts, excluded_bouts
 
 
 def extract_all_premotor_bouts(
     data_dir, movement_bouts, session_info, *, dt, extraction_window_s
 ):
-    """Load collections once and extract their sessions one at a time.
-
-    Return neuronal_bouts, neuron_ids_by_session, and excluded_bouts.
-    Bout tables retain the movement_bouts index. Neuron IDs use the
-    session_info index (idx). Pass session_info.loc[[idx]] for one session.
-    """
+    """Legacy pre-onset collection entry point with the original tuple return."""
     _window_bins(extraction_window_s, dt, "extraction_window_s")
-    if not movement_bouts.index.is_unique or not session_info.index.is_unique:
-        raise ValueError("Bout and session indices must be unique.")
-    data_dir = Path(data_dir)
-    bout_tables = []
-    excluded_tables = []
-    session_neuron_ids = {}
-
-    for feature_file, sessions in session_info.groupby("feature_file", sort=False):
-        neural_file = feature_file.replace("_feature_ss", "_data_ss")
-        neuron_file = feature_file.replace("_feature_ss", "_neuron_idx_ss")
-        with (data_dir / neural_file).open("rb") as f:
-            neural_collection = pickle.load(f)
-        with (data_dir / neuron_file).open("rb") as f:
-            neuron_collection = pickle.load(f)
-
-        for idx, info in sessions.iterrows():
-            session = int(info["session"])
-            neural_data = neural_collection[session]
-            neuron_ids = neuron_collection[session]
-            if neural_data.shape != (len(neuron_ids), int(info["n_bins"])):
-                raise ValueError(f"Neural dimensions do not match session_info for idx={idx}.")
-            session_bouts = movement_bouts.loc[movement_bouts["idx"] == idx]
-            bouts, excluded = extract_premotor_bouts(
-                neural_data, session_bouts, dt=dt, extraction_window_s=extraction_window_s
-            )
-            bout_tables.append(bouts)
-            excluded_tables.append(excluded)
-            session_neuron_ids[idx] = neuron_ids
-        del neural_data, neural_collection, neuron_collection
-        print(f"{neural_file}: extracted {len(sessions)} sessions")
-
-    neuronal_bouts = (
-        pd.concat(bout_tables) if bout_tables else pd.DataFrame(columns=["spike_counts"])
+    from neural_extraction import extract_bout_collections
+    return extract_bout_collections(
+        data_dir, movement_bouts, session_info, dt=dt, window_s=extraction_window_s,
     )
-    excluded_bouts = (
-        pd.concat(excluded_tables) if excluded_tables else pd.DataFrame(columns=["exclusion_reason"])
-    )
-    # Preserve source-table order as well as its identifiers.
-    neuronal_bouts = neuronal_bouts.reindex(
-        movement_bouts.index[movement_bouts.index.isin(neuronal_bouts.index)]
-    )
-    excluded_bouts = excluded_bouts.reindex(
-        movement_bouts.index[movement_bouts.index.isin(excluded_bouts.index)]
-    )
-    neuron_ids_by_session = pd.DataFrame(
-        {"neuron_ids": pd.Series(session_neuron_ids, dtype=object)}
-    ).reindex(session_info.index)
-    return neuronal_bouts, neuron_ids_by_session, excluded_bouts
 
 
 def prepare_pca_input(
