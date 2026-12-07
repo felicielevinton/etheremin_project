@@ -79,7 +79,7 @@ mean traces. These descriptive outputs do not modify the saved raw population.
 
 ## Shared pseudopopulation latent spaces
 
-The [shared population latent notebook](03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb)
+The [left/right population latent notebook](04-left-right-pseudopopulation/left_right_latent_spaces.ipynb)
 uses aligned neural/label DataFrames with the four-part index
 `(condition,target_category,pseudo_bout_id,bin_start_s)`. Neuronal columns are saved
 neuron_column positions, linked to exact original IDs by neuron_axis. The complete

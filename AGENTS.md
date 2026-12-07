@@ -4,14 +4,22 @@
 
 - Start at `movement_bouts/README.md` for the linked notebook inventory, prerequisites,
   outputs, run order and planned work. The repository `README.md` links there.
-- Notebooks live in `movement_bouts/01-quantifying-movement-bouts/`,
-  `movement_bouts/02-session-wise-analyses/`, or `movement_bouts/03-pooled-bouts-analyses/`.
+- Notebooks live in numbered workstreams: `01-quantifying-movement-bouts/`,
+  `02-session-wise-analyses/`, `03-pooled-bouts-analyses/`,
+  `04-left-right-pseudopopulation/` and `05-early-speed-pseudopopulation/`
+  under `movement_bouts/`. Folder 05 currently contains its workstream README only.
   Shared Python helpers and tests live in `movement_bouts/00-utils/`;
   the index and `ANALYSIS_DATA_FORMAT.md` remain in `movement_bouts/`.
 - User organizes numbered folders as workstreams/phases, not solely by input data
   type. Folder 01 is the movement-bout exploration/definition workstream, including
   future changes to bout definitions. Folder 03 holds work toward matching and
   pseudopopulation construction, including behavior-only selection/exploration.
+- Folder 04 contains the left/right-specific analysis and its future follow-ups;
+  folder 05 is reserved for early-mean-speed-specific analyses and follow-ups.
+  Shared matching/extraction/assembly remain in 03 and Python helpers in 00-utils.
+  The former 03/pseudopopulation_latent_spaces.ipynb is now
+  04-left-right-pseudopopulation/left_right_latent_spaces.ipynb. This was a file move
+  with title/link changes only; preserve its settings, outputs and saved data paths.
 - Use `.venv/Scripts/python.exe` from the repo. Notebook setup supports kernel working
   directories at the workspace, repo, movement_bouts or numbered notebook folders.
   Notebook setup locates `movement_bouts/00-utils/` and adds it to `sys.path`
@@ -202,7 +210,7 @@
 
 ## Shared pseudopopulation latent spaces
 
-- `03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb` adapts PCA/UMAP
+- `04-left-right-pseudopopulation/left_right_latent_spaces.ipynb` adapts PCA/UMAP
   to the combined population. User accepted a shared tracking/playback fit initially;
   both direction categories enter fitting, labels only annotate the results.
   Condition differences may dominate leading PCs. Show condition-colored and

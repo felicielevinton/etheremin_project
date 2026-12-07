@@ -2,8 +2,10 @@
 
 This is the starting point for the movement-bout analyses. The numbered folders
 represent workstreams/phases: defining and exploring bouts in 01, session-wise
-neural analyses in 02, and pooled/matching/pseudopopulation work in 03. Future
-changes to bout definitions belong in 01; behavioral exploration specifically for
+neural analyses in 02, shared pooling work in 03, left/right population analyses
+in 04, and early-speed population analyses in 05. Each analysis workstream leaves
+room for its future follow-ups. Future changes to bout definitions belong in 01;
+behavioral exploration specifically for
 matching belongs in 03. They are not instructions to rerun every notebook in order.
 All 17 notebooks below already exist. Planned work is
 listed separately at the end.
@@ -22,7 +24,7 @@ listed separately at the end.
    current input files or a newly selected setting.
 
 Setup works with the kernel directory at the workspace, repository,
-`movement_bouts/`, or any of the three numbered notebook folders. Run setup first
+`movement_bouts/`, or any numbered notebook folder. Run setup first
 in a fresh kernel. Shared helpers live in `movement_bouts/00-utils/`; the setup
 cell adds that directory to the import path where needed. Restart an existing
 notebook kernel after the move before rerunning setup.
@@ -94,8 +96,8 @@ pre/post-onset window. Regenerate matching against that exact extraction, then
 use **build_neural_pseudopopulation** to assemble the raw count arrays.
 **pseudopopulation_psth** displays those saved responses by condition, target
 category and common speed groups.
-**pseudopopulation_latent_spaces** prepares fixed 100 ms windows and fits shared
-tracking/playback PCA/UMAP coordinates to inspect left/right responses.
+The left/right latent-space analysis is now in workstream 04 below; workstream 05
+is reserved for early-speed-specific analyses and their follow-ups.
 
 For population PSTHs, each neuron's mean uses only its own session's bouts, then
 recorded neurons are averaged equally. Matching indices instead preserve individual
@@ -111,11 +113,27 @@ held-out decoders remain planned.
 | [extract_bout_neural_activity.ipynb](03-pooled-bouts-analyses/extract_bout_neural_activity.ipynb) | Small parameter/call notebook for reusable native count extraction; defaults to [-1.2, +1.2) s. Optional coverage/exclusion plot. | Saved bout/session tables and parameters plus original counts/IDs. Optional saved session subset; no matching target required. | Shared immutable `data/derived/bout_neural_activity/extracted_<start>_<stop>_<digest>/` folders: counts, neuron IDs, exclusions, summary, parameters and checksummed manifest. Returns metadata by default. |
 | [build_neural_pseudopopulation.ipynb](03-pooled-bouts-analyses/build_neural_pseudopopulation.ipynb) | Assemble one raw-count table with explicit condition/target-category columns; inspect common neuron order and per-source behavioral values with is_reference. | Explicit matching.pkl, its exact neural extraction and saved bout/session tables. Regenerate matching when changing extraction. | Matching realization's `neural_populations/extracted_<start>_<stop>__<digest>/`: pseudopopulation.pkl, source_metadata.pkl, neuron_axis.pkl, parameters.json and checksummed manifest.json. |
 | [pseudopopulation_psth.ipynb](03-pooled-bouts-analyses/pseudopopulation_psth.ipynb) | Four condition/category panels with the same speed cutoffs and colors. Each pseudobout uses median source-session speed; automatic group count respects the sparsest category/speed cell. Inspect counts, speed distributions and neuron-weighted mean PSTHs. | Explicit saved neural population folder. Metadata/group selection precedes loading count arrays; no original recordings or rematching. | Executed figures, exact means/SEMs, speed assignments and per-neuron traces in notebook memory; no new derived files. |
-| [pseudopopulation_latent_spaces.ipynb](03-pooled-bouts-analyses/pseudopopulation_latent_spaces.ipynb) | Shared tracking/playback PCA/UMAP for condition and left/right views. Fixed-width windows, flexible fitting interval and projections outside it; raw/corrected modes, variance curves and rotatable 3D plots. ICA is optional and disabled initially. | Explicit saved neural population folder. Select BIN_WIDTH_S, FIT_WINDOW_S and optional baseline; no new extraction or matching. | Source/settings-bound model and coordinate runs under the population's `analyses/latent_spaces/`; parameters, checksums, PNG and offline HTML views. |
 
 Population shading is SEM across recorded neuron PSTHs, not bouts or independent
 animals. Speed groups can have different contributing neurons/sessions. The
 single-neuron browser instead shows SEM across that neuron's bouts.
+
+## 04 ? Left/right pseudopopulation
+
+Analyses of the population matched by initial movement direction, with space for
+follow-ups such as decoding and further response characterization. Shared pooling
+mechanics stay in 03. See the [workstream notes](04-left-right-pseudopopulation/README.md).
+
+| Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
+| --- | --- | --- | --- |
+| [left_right_latent_spaces.ipynb](04-left-right-pseudopopulation/left_right_latent_spaces.ipynb) | Shared tracking/playback PCA/UMAP for condition and left/right views. Fixed-width windows, flexible fitting interval and projections outside it; raw/corrected modes, variance curves and rotatable 3D plots. ICA is optional and disabled initially. | Explicit saved neural population folder. Select BIN_WIDTH_S, FIT_WINDOW_S and optional baseline; no new extraction or matching. | Source/settings-bound model and coordinate runs under the population's `analyses/latent_spaces/`; parameters, checksums, PNG and offline HTML views. |
+
+## 05 ? Early-speed pseudopopulation
+
+Reserved for analyses and follow-ups using `early_mean_speed` as the matching
+target. No notebook or new matching run exists yet. Reuse 03's mechanics after
+choosing speed categories and checking coverage. See the
+[workstream notes](05-early-speed-pseudopopulation/README.md).
 
 ## Data locations and dependencies
 
