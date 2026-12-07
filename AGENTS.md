@@ -7,7 +7,7 @@
 - Notebooks live in numbered workstreams: `01-quantifying-movement-bouts/`,
   `02-session-wise-analyses/`, `03-pooled-bouts-analyses/`,
   `04-left-right-pseudopopulation/` and `05-early-speed-pseudopopulation/`
-  under `movement_bouts/`. Folder 05 currently contains its workstream README only.
+  under `movement_bouts/`.
   Shared Python helpers and tests live in `movement_bouts/00-utils/`;
   the index and `ANALYSIS_DATA_FORMAT.md` remain in `movement_bouts/`.
 - User organizes numbered folders as workstreams/phases, not solely by input data
@@ -15,7 +15,7 @@
   future changes to bout definitions. Folder 03 holds work toward matching and
   pseudopopulation construction, including behavior-only selection/exploration.
 - Folder 04 contains the left/right-specific analysis and its future follow-ups;
-  folder 05 is reserved for early-mean-speed-specific analyses and follow-ups.
+  folder 05 contains early-mean-speed-specific analyses and follow-ups.
   Shared matching/extraction/assembly remain in 03 and Python helpers in 00-utils.
   The former 03/pseudopopulation_latent_spaces.ipynb is now
   04-left-right-pseudopopulation/left_right_latent_spaces.ipynb. This was a file move
@@ -210,6 +210,13 @@
 
 ## Shared pseudopopulation latent spaces
 
+- `05-early-speed-pseudopopulation/early_mean_speed_latent_spaces.ipynb` copies the
+  left/right workflow for the saved early-mean-speed-target population: min60/k60,
+  matching initial_position/initial_direction, seed42, 240 pseudobouts, 43 session
+  entries and 823 neurons. It preserves the source's 500 ms bins, [-.5,0) fit and
+  [-.7,-.5) baseline, uses existing target_category labels without a new speed split,
+  and saves under its own population. Shared plotting APIs still call category
+  coloring "direction"; notebook titles/exports explicitly say early speed.
 - `04-left-right-pseudopopulation/left_right_latent_spaces.ipynb` adapts PCA/UMAP
   to the combined population. User accepted a shared tracking/playback fit initially;
   both direction categories enter fitting, labels only annotate the results.

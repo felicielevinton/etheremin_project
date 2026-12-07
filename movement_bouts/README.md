@@ -7,7 +7,7 @@ in 04, and early-speed population analyses in 05. Each analysis workstream leave
 room for its future follow-ups. Future changes to bout definitions belong in 01;
 behavioral exploration specifically for
 matching belongs in 03. They are not instructions to rerun every notebook in order.
-All 17 notebooks below already exist. Planned work is
+All 18 notebooks below already exist. Planned work is
 listed separately at the end.
 
 ## Returning to the project
@@ -130,10 +130,13 @@ mechanics stay in 03. See the [workstream notes](04-left-right-pseudopopulation/
 
 ## 05 ? Early-speed pseudopopulation
 
-Reserved for analyses and follow-ups using `early_mean_speed` as the matching
-target. No notebook or new matching run exists yet. Reuse 03's mechanics after
-choosing speed categories and checking coverage. See the
+Analyses and follow-ups using `early_mean_speed` as the matching target.
+Shared matching, extraction and assembly stay in 03. See the
 [workstream notes](05-early-speed-pseudopopulation/README.md).
+
+| Notebook | Question / contents | Inputs and prerequisites | Saved outputs |
+| --- | --- | --- | --- |
+| [early_mean_speed_latent_spaces.ipynb](05-early-speed-pseudopopulation/early_mean_speed_latent_spaces.ipynb) | Shared tracking/playback PCA/UMAP, saved speed-category views and PC1 time courses; copied from the left/right workflow with the same temporal settings. | Saved early-mean-speed neural population assembled in 03. Uses its existing category labels without a new speed split. | Models and coordinates under this population's `analyses/latent_spaces/`, with PNG and offline HTML views. |
 
 ## Data locations and dependencies
 
