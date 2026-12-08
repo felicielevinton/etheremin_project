@@ -134,6 +134,23 @@ and code fingerprints; per-repeat estimator objects are not stored. `scores.csv`
 parameters and a checksummed manifest accompany the bundle; plot PNGs live in views/.
 Repeated splits describe split variability, not independent samples or experiments.
 
+## Ridge permutation statistics
+
+[early_mean_speed_ridge_statistics.ipynb](05-early-speed-pseudopopulation/early_mean_speed_ridge_statistics.ipynb)
+reads an exploratory ridge run to reuse its population/preprocessing/model settings.
+The helper computes real mean held-out R2 and a permutation-by-cell null table in
+memory. Each speed/category permutation is shared across bins/modes and train/test;
+CV memberships follow the permuted categories using fixed splitter rules/seeds.
+Scaling and alpha tuning stay inside training. One-sided +1 p-values and maximum-R2
+correction cover all selected condition/mode/bin cells. The test is conditional on
+the fixed matched population and exchangeability within condition, not independent
+animal replication or an overall comparison of the four curves.
+
+The notebook saves final statistics.pkl (summary, null_curves, observed_scores,
+settings, source references and neuron axis), summary.csv, parameters.json and PNG
+under a dated population `analyses/ridge_statistics/` folder. There is no saved
+execution state. The original exploratory notebook remains separate.
+
 ## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and

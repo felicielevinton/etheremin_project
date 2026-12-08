@@ -16,6 +16,11 @@ data only. Held-out MAE/R², paired improvements, individual predictions and exa
 split/shuffle assignments are saved under `analyses/ridge_decoding/` within the
 selected population. Repeated splits describe variability, not independent N.
 
+[early_mean_speed_ridge_statistics.ipynb](early_mean_speed_ridge_statistics.ipynb)
+is the separate statistical follow-up: select a saved exploratory ridge run, set
+split/permutation counts, compute R2 permutation tests, plot corrected significance,
+and save final results. It reads the saved run's population and model settings.
+
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in
 [00-utils](../00-utils/). Saved data remain under explicit target-specific runs

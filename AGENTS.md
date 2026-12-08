@@ -312,6 +312,27 @@
   common split/permutation membership, train-only scaling, actual metric arithmetic,
   known-signal recovery, determinism, input validation, saved integrity and plots.
 
+## Ridge statistical follow-up
+
+- Keep `early_mean_speed_ridge.ipynb` as the exploratory record. Statistical tests
+  live in separate `05-early-speed-pseudopopulation/early_mean_speed_ridge_statistics.ipynb`.
+  User explicitly rejected export jobs, command-line wrappers, checkpoints and resume
+  support. Do not reintroduce them. Use a direct function call and save final outputs.
+- The new notebook selects RIDGE_RUN_DIR and reuses its population, bin/baseline,
+  model and CV settings. N_SPLITS (None = saved count) and N_PERMUTATIONS are distinct.
+  `00-utils/pseudopopulation_ridge_statistics.py` computes in memory; notebook saves
+  final statistics.pkl, summary.csv, parameters.json and PNG in a dated folder under
+  population analyses/ridge_statistics/. Leave exploratory settings/outputs intact.
+- Each null ID permutes speed and its splitter category within condition across both
+  categories. Apply the same assignment across modes, bins and train/test. Re-run
+  fixed seeded outer/inner stratification rules; StandardScaler and alpha selection
+  use training only. Each observed/null statistic is mean held-out R2 across splits.
+- One-sided +1 p-values and maximum-R2 correction span all selected bins/curves.
+  Inference is conditional on the fixed population and within-condition exchangeability;
+  splits are not independent experimental N. Overall four-group inference is separate.
+- Test synthetic behavior plus a small real-data computation, not the full expensive
+  permutation budget. User intends to run the full notebook on a faster home PC.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and
