@@ -61,7 +61,7 @@ def _ridge_cv_predict(activity, speed, test_activity, inner, alphas):
     return best_alpha, model.predict(scaler.transform(test_activity)), mean_mae
 
 
-def _score(groups, settings, permutation_id):
+def _score(groups, settings, permutation_id, neuron_positions=None):
     """One target assignment shared across modes, bins and train/test splits."""
     scores = []
     for group in groups:
@@ -84,6 +84,8 @@ def _score(groups, settings, permutation_id):
             inner = list(StratifiedKFold(n_splits=settings["inner_folds"], shuffle=True, random_state=inner_seed).split(
                 np.zeros(len(train)), category[train]))
             for (mode, start), activity in group["responses"].items():
+                if neuron_positions is not None:
+                    activity = activity[:, neuron_positions[repeat]]
                 best_alpha, predicted, _ = _ridge_cv_predict(
                     activity[train], speed[train], activity[test], inner, settings["alphas"])
                 value = r2_score(speed[test], predicted)
@@ -111,7 +113,8 @@ def r2_pvalues(observed, null):
 def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_column="early_speed_median",
                               n_splits=50, n_permutations=999, test_size=.2, inner_folds=5,
                               alphas=(.001, .01, .1, 1., 10., 100., 1000., 10000., 100000.),
-                              random_state=42, permutation_seed=2026, progress=print):
+                              random_state=42, permutation_seed=2026,
+                              neuron_columns_by_repeat=None, progress=print):
     """Compute observed mean held-out R2 and complete permuted null curves.
 
     No file operations or saved execution state. Each permutation reassigns
@@ -119,6 +122,8 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     consistently across bins/modes and BOTH train/test. Splitter rules/seeds
     stay fixed. All scaling and alpha selection use training data only.
     Inference assumes exchangeability within condition on this fixed population.
+    Optional neuron-column labels (repeat x neuron) select a fixed subset per
+    repeat, shared across conditions, modes, bins and all target assignments.
     """
     for name, value, minimum in [("n_splits", n_splits, 1), ("n_permutations", n_permutations, 1),
                                   ("inner_folds", inner_folds, 2), ("random_state", random_state, 0),
@@ -131,6 +136,17 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     if alphas.ndim != 1 or not len(alphas) or not np.isfinite(alphas).all() or (alphas <= 0).any() or len(set(alphas)) != len(alphas):
         raise ValueError("Use unique finite positive alphas.")
     labels, keys, bins = _validate_inputs(prepared, analysis_window_s, target_column)
+    neuron_positions = None
+    if neuron_columns_by_repeat is not None:
+        columns = np.asarray(neuron_columns_by_repeat)
+        if columns.ndim != 2 or columns.shape[0] != n_splits or columns.shape[1] < 1:
+            raise ValueError("Neuron selections need n_splits rows and at least one neuron per row.")
+        axis = prepared["neuron_axis"].index
+        if not axis.is_unique:
+            raise ValueError("Neuron-column labels must be unique.")
+        neuron_positions = np.array([axis.get_indexer(row) for row in columns])
+        if (neuron_positions < 0).any() or any(len(set(row)) != len(row) for row in neuron_positions):
+            raise ValueError("Each neuron selection needs distinct, existing neuron-column labels.")
     first = labels.xs(bins[0], level="bin_start_s").reindex(keys)
     settings = dict(analysis_window_s=list(analysis_window_s), target_column=target_column, n_splits=int(n_splits),
         n_permutations=int(n_permutations), test_size=float(test_size), inner_folds=int(inner_folds),
@@ -147,11 +163,11 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     with threadpool_limits(limits=1):
         if progress:
             progress("Computing real-data R2...")
-        observed_scores = _score(groups, settings, -1)
+        observed_scores = _score(groups, settings, -1, neuron_positions)
         observed = observed_scores.groupby(CELL_KEY, sort=False).r2.mean()
         null = []
         for permutation_id in range(n_permutations):
-            scores = _score(groups, settings, permutation_id)
+            scores = _score(groups, settings, permutation_id, neuron_positions)
             curve = scores.groupby(CELL_KEY, sort=False).r2.mean().reindex(observed.index)
             null.append(curve.to_numpy())
             if progress:
@@ -160,10 +176,14 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     summary = r2_pvalues(observed.to_numpy(), null)
     summary.index = observed.index
     summary["bin_end_s"] = summary.index.get_level_values("bin_start_s") + prepared["settings"]["bin_width_s"]
-    return dict(summary=summary, observed_scores=observed_scores,
+    result = dict(summary=summary, observed_scores=observed_scores,
                 null_curves=pd.DataFrame(null, index=pd.Index(range(n_permutations), name="permutation_id"),
                                          columns=observed.index), settings=settings,
                 preparation_settings=prepared["settings"].copy())
+    if neuron_positions is not None:
+        result["neuron_columns_by_repeat"] = pd.DataFrame(
+            columns, index=pd.Index(range(n_splits), name="repeat"))
+    return result
 
 
 def plot_ridge_statistics(result):

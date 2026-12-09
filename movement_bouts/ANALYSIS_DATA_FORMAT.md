@@ -167,6 +167,34 @@ constant nonzero differences receive no significance claim. Difference skew is
 reported because this approximation can be sensitive to skew/outliers. Its plot
 shading is the 16–84% range across splits, not a null distribution or confidence interval.
 
+## Equal-size neuron-type ridge statistics
+
+[early_mean_speed_neuron_type_ridge.ipynb](05-early-speed-pseudopopulation/early_mean_speed_neuron_type_ridge.ipynb)
+keeps the existing pseudobouts and original session-median speed targets, selecting
+neuronal columns by exact classification IDs. Each of 50 repetitions uniformly
+draws 50 distinct neurons per type; repeat membership is shared across conditions,
+modes, bins and all target permutations. No additional neuron-subsampling loop.
+Missing classifications remain Unclassified and are excluded from the four types.
+The within-condition speed/category permutations and CV rules are unchanged.
+
+Each type is tested against its own null with 200 permutations. Maximum-R2
+correction is separate within type across all its condition/mode/bin points
+(80 for the current 20 bins). No family spanning all types or type contrasts.
+`summary` has index (neuron_type,condition,mode,bin_start_s), including real mean,
+16/84% real repetition quantiles, null summaries, raw/corrected p and significance.
+`observed_scores` retains each real repetition's R2/alpha plus neuron_type.
+`null_curves` is permutations x (neuron_type,condition,mode,bin_start_s), retaining
+permutation averages, not individual null split scores. `neuron_selections` has
+one row per (neuron_type,repeat,neuron_column), with original neuron_id and source
+metadata. `neuron_inventory` retains the full saved axis with classification.
+Settings, seeds, source/classification/code hashes identify the computation.
+
+Final statistics.pkl, summary.csv, neuron_selections.csv, parameters.json and a
+comparison PNG live in a dated population `analyses/neuron_type_ridge_statistics/`
+folder. Load statistics.pkl to replot without fitting. No estimators, checkpoints
+or resume support. Bands describe joint subset/split variability, not confidence
+intervals or independent animals; animal/session composition is not balanced.
+
 ## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and

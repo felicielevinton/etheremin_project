@@ -350,6 +350,36 @@
   This is approximate model-comparison inference; retain difference skew diagnostics
   and do not claim independent animal replication or an exact permutation p-value.
 
+## Equal-size neuron-type ridge follow-up
+
+- User agreed: 50 neurons per type (Motor/Sensory/Sensorimotor/None), 50 joint
+  neuron-subset/bout-split repetitions, 200 whole-analysis permutations. Draw
+  uniformly without replacement within a repetition; neurons may recur later.
+  Use the same selection across conditions/modes/bins and every permutation.
+  Keep original pseudobouts/session-median targets and share existing CV and
+  label-permutation seeds across types. No extra nested subsampling loop.
+- Correction is explicitly SEPARATE within each neuron type's condition/mode/bin
+  family (80 current points), never across all 320. Each type vs its null only;
+  direct tests between types are deferred. Missing labels are not None.
+- `05-early-speed-pseudopopulation/early_mean_speed_neuron_type_ridge.ipynb`
+  reuses existing ridge settings and population plus df_clus_encoding_phd.pkl.
+  `00-utils/pseudopopulation_neuron_type_ridge.py` draws and records exact IDs,
+  calls the fast statistics core with per-repeat neuron columns, and plots types
+  together with 16-84% joint subset/split ranges and within-type significance lanes.
+  Save final statistics, summary, selection CSV, parameters and PNG in dated
+  population analyses/neuron_type_ridge_statistics/. No export/resume machinery.
+- Full AC inventory: 1,401 neurons, classified 345 Motor/126 Sensory/376
+  Sensorimotor/410 None plus 144 unclassified. Current min60/k60 population has
+  175 Motor/70 Sensory/187 Sensorimotor/251 None plus 140 unclassified (823 total).
+  Of all missing labels, 139 come from extra sessions beyond first 12 per
+  collection; five are HERCULE hs0 session indices 1-5, one each. The current
+  population retains all 139 extra-session neurons and one HERCULE exception.
+- Matching/extraction use all saved AC sessions (80 entries), not a first-12 cap.
+  Felicie's original loading notebook slices [:12]; the movement-bout loader does
+  not. Neuron selection does not balance animal/session composition or establish
+  independent biological replication. Synthetic tests and a tiny real-data run
+  validate this addition; do not execute the full permutation budget for checks.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and

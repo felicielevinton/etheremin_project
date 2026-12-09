@@ -27,6 +27,16 @@ Section 6 also compares the saved real/shuffled split scores directly using the
 approximate Nadeau-Bengio corrected resampled paired t-test and Holm correction.
 Run setup/settings, then jump to section 6; it requires no neuronal loading or refits.
 
+[early_mean_speed_neuron_type_ridge.ipynb](early_mean_speed_neuron_type_ridge.ipynb)
+compares equal-size Motor, Sensory, Sensorimotor and None populations on the same
+pseudobouts. Each of 50 repetitions draws 50 distinct neurons per type and uses
+a shared 80/20 bout split; selections stay fixed across conditions, modes, bins
+and all 200 permutations. Maximum-R2 correction is separate within each type
+(80 points with the current settings). Missing classifications are excluded,
+never counted as None. Bands show 16-84% across joint neuron-subset/bout-split
+repetitions. Save final results and exact selected neuron IDs under population
+`analyses/neuron_type_ridge_statistics/`. No direct between-type tests are run.
+
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in
 [00-utils](../00-utils/). Saved data remain under explicit target-specific runs
