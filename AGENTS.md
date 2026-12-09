@@ -330,8 +330,25 @@
 - One-sided +1 p-values and maximum-R2 correction span all selected bins/curves.
   Inference is conditional on the fixed population and within-condition exchangeability;
   splits are not independent experimental N. Overall four-group inference is separate.
+- Permutation statistics use a faster CPU alpha search: fit StandardScaler once per
+  inner training fold and share one Gram-matrix eigendecomposition across all alphas.
+  Use the smaller primal/dual system, clip roundoff-negative eigenvalues, and preserve
+  unweighted mean validation MAE selection. Refit the selected alpha with the original
+  sklearn scaler/Ridge on outer training rows. Numerically ambiguous alpha comparisons
+  fall back to original GridSearchCV. No CV, scaling, target or permutation rules change.
+  Calculation cell reloads the updated helper automatically. Preserve notebook parameters.
+  `test_ridge_alpha_search.py` verifies real/permuted labels, primal/dual dimensions,
+  rank-deficient/constant neurons, unsorted/single alphas, ties and train-only scaling.
 - Test synthetic behavior plus a small real-data computation, not the full expensive
   permutation budget. User intends to run the full notebook on a faster home PC.
+- Statistics notebook section 6 is an alternative using existing scores.csv only:
+  one-sided Nadeau-Bengio corrected paired t-test on real-minus-shuffle held-out R2,
+  SE=SD*sqrt(1/n_splits+n_test/n_train), df=n_splits-1, Holm across all bins/curves.
+  No new fits or permutations. Pair on condition/mode/bin/repeat and validate both
+  scores/counts. Plot means with 16–84% split ranges and corrected significance lanes.
+  Save final results in corrected_resampled_<timestamp>/ under ridge_statistics/.
+  This is approximate model-comparison inference; retain difference skew diagnostics
+  and do not claim independent animal replication or an exact permutation p-value.
 
 ## Focused UMAP comparison
 

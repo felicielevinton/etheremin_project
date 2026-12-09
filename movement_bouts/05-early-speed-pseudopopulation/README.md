@@ -20,6 +20,12 @@ selected population. Repeated splits describe variability, not independent N.
 is the separate statistical follow-up: select a saved exploratory ridge run, set
 split/permutation counts, compute R2 permutation tests, plot corrected significance,
 and save final results. It reads the saved run's population and model settings.
+Its CPU alpha search reuses fold-specific scaling and matrix decompositions across
+all alpha candidates, preserving the original CV and final ridge fit. Rerun the
+calculation cell to load the updated helper automatically.
+Section 6 also compares the saved real/shuffled split scores directly using the
+approximate Nadeau-Bengio corrected resampled paired t-test and Holm correction.
+Run setup/settings, then jump to section 6; it requires no neuronal loading or refits.
 
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in

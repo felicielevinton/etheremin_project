@@ -146,10 +146,26 @@ correction cover all selected condition/mode/bin cells. The test is conditional 
 the fixed matched population and exchangeability within condition, not independent
 animal replication or an overall comparison of the four curves.
 
+The alpha search shares one scaler and primal/dual Gram eigendecomposition per
+inner training fold across candidates, retaining the same fold-averaged MAE criterion.
+The final selected sklearn Ridge/scaler fit stays on outer training rows only;
+near-tied numerical comparisons use the original GridSearchCV. Saved settings record
+the alpha-search implementation; observations, neuron identities and test statistics
+are unchanged.
+
 The notebook saves final statistics.pkl (summary, null_curves, observed_scores,
 settings, source references and neuron axis), summary.csv, parameters.json and PNG
 under a dated population `analyses/ridge_statistics/` folder. There is no saved
 execution state. The original exploratory notebook remains separate.
+
+Section 6 provides the cheaper approximate corrected-resampled paired comparison
+from existing scores.csv. It pairs real/shuffled test R2 on condition/mode/bin/repeat,
+uses SE=SD(difference)*sqrt(1/n_splits+n_test/n_train) and a one-sided t distribution
+with n_splits-1 degrees of freedom, followed by Holm correction across all cells.
+Final results include paired_scores, summary and method/source settings. Undefined
+constant nonzero differences receive no significance claim. Difference skew is
+reported because this approximation can be sensitive to skew/outliers. Its plot
+shading is the 16–84% range across splits, not a null distribution or confidence interval.
 
 ## Session-wise representation tables
 
