@@ -93,6 +93,8 @@ def _score(groups, settings, permutation_id, neuron_positions=None):
                     raise ValueError("Nonfinite held-out R2.")
                 scores.append(dict(condition=group["condition"], mode=mode, bin_start_s=start,
                                    repeat=repeat, r2=float(value), alpha=best_alpha))
+                if settings.get("record_mae", False):
+                    scores[-1]["mae"] = float(np.abs(speed[test]-predicted).mean())
     return pd.DataFrame(scores)
 
 
@@ -114,7 +116,7 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
                               n_splits=50, n_permutations=999, test_size=.2, inner_folds=5,
                               alphas=(.001, .01, .1, 1., 10., 100., 1000., 10000., 100000.),
                               random_state=42, permutation_seed=2026,
-                              neuron_columns_by_repeat=None, progress=print):
+                              neuron_columns_by_repeat=None, record_mae=False, progress=print):
     """Compute observed mean held-out R2 and complete permuted null curves.
 
     No file operations or saved execution state. Each permutation reassigns
@@ -124,6 +126,8 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     Inference assumes exchangeability within condition on this fixed population.
     Optional neuron-column labels (repeat x neuron) select a fixed subset per
     repeat, shared across conditions, modes, bins and all target assignments.
+    record_mae also retains held-out MAE per real split and mean MAE per
+    permutation/cell, without adding significance tests or model fits.
     """
     for name, value, minimum in [("n_splits", n_splits, 1), ("n_permutations", n_permutations, 1),
                                   ("inner_folds", inner_folds, 2), ("random_state", random_state, 0),
@@ -132,6 +136,8 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
             raise ValueError(f"{name} must be an integer >= {minimum}.")
     if not np.isfinite(test_size) or not 0 < test_size < 1:
         raise ValueError("test_size must be between zero and one.")
+    if not isinstance(record_mae, (bool, np.bool_)):
+        raise ValueError("record_mae must be boolean.")
     alphas = np.asarray(alphas, dtype=float)
     if alphas.ndim != 1 or not len(alphas) or not np.isfinite(alphas).all() or (alphas <= 0).any() or len(set(alphas)) != len(alphas):
         raise ValueError("Use unique finite positive alphas.")
@@ -152,6 +158,8 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
         n_permutations=int(n_permutations), test_size=float(test_size), inner_folds=int(inner_folds),
         alphas=alphas.tolist(), random_state=int(random_state), permutation_seed=int(permutation_seed),
         alpha_search="shared_fold_eigendecomposition_with_gridsearch_tie_fallback")
+    if record_mae:
+        settings["record_mae"] = True
     groups = []
     for condition in keys.get_level_values("condition").unique():
         group_keys = keys[keys.get_level_values("condition") == condition]
@@ -166,10 +174,13 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
         observed_scores = _score(groups, settings, -1, neuron_positions)
         observed = observed_scores.groupby(CELL_KEY, sort=False).r2.mean()
         null = []
+        null_mae = []
         for permutation_id in range(n_permutations):
             scores = _score(groups, settings, permutation_id, neuron_positions)
             curve = scores.groupby(CELL_KEY, sort=False).r2.mean().reindex(observed.index)
             null.append(curve.to_numpy())
+            if record_mae:
+                null_mae.append(scores.groupby(CELL_KEY, sort=False).mae.mean().reindex(observed.index).to_numpy())
             if progress:
                 progress(f"Permutation {permutation_id+1}/{n_permutations}")
     null = np.stack(null)
@@ -183,6 +194,13 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     if neuron_positions is not None:
         result["neuron_columns_by_repeat"] = pd.DataFrame(
             columns, index=pd.Index(range(n_splits), name="repeat"))
+    if record_mae:
+        null_mae = np.stack(null_mae)
+        summary["observed_mae"] = observed_scores.groupby(CELL_KEY, sort=False).mae.mean()
+        summary["null_mae_mean"] = null_mae.mean(axis=0)
+        summary["null_mae_low"], summary["null_mae_high"] = np.quantile(null_mae, [.025, .975], axis=0)
+        result["null_mae_curves"] = pd.DataFrame(null_mae,
+            index=result["null_curves"].index, columns=observed.index)
     return result
 
 

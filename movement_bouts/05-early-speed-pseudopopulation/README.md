@@ -37,6 +37,18 @@ never counted as None. Bands show 16-84% across joint neuron-subset/bout-split
 repetitions. Save final results and exact selected neuron IDs under population
 `analyses/neuron_type_ridge_statistics/`. No direct between-type tests are run.
 
+[early_mean_speed_experience_ridge.ipynb](early_mean_speed_experience_ridge.ipynb)
+compares naive sessions 1-6 with experienced sessions 7-12, using all neuron
+types. Saved collection-session indices are zero-based: 0-5 versus 6-11; later
+sessions are excluded. Retain all 339 experienced neurons and randomly exclude
+six of the 345 naive neurons once (seed42). These two fixed populations are used
+for all 50 train/test splits, bins, modes, conditions and 200 permutations.
+R2 maximum correction is separate within each experience group (80 points).
+Held-out MAE is saved for real splits and all permutation-average curves,
+and plotted descriptively. Only naive/experienced curves are shown, with no
+general-population reference or direct between-group test. Final results and
+exact fixed selections save under `analyses/experience_ridge_statistics/`.
+
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in
 [00-utils](../00-utils/). Saved data remain under explicit target-specific runs

@@ -380,6 +380,32 @@
   independent biological replication. Synthetic tests and a tiny real-data run
   validate this addition; do not execute the full permutation budget for checks.
 
+## Naive/experienced ridge follow-up
+
+- User explicitly chose ALL neuron types together: Naive sessions 1-6 versus
+  Experienced sessions 7-12 within each animal/headstage collection. Use saved
+  zero-based session indices 0-5 and 6-11, not SESSION suffixes within neuron IDs.
+  Current retained population has 345 naive neurons/17 entries, 339 experienced
+  neurons/18 entries, and 139 later-session neurons/8 entries outside this scope.
+- Keep ALL 339 experienced neurons; select 339 of 345 naive neurons ONCE with a
+  saved seed (default42), excluding six. User rejected repeating 50-neuron draws
+  for this analysis. Membership stays fixed across splits/bins/modes/conditions
+  and every permutation. Original pseudobouts and original full-session median
+  speed targets stay unchanged; no rematching, extraction or animal balancing.
+- New `05-early-speed-pseudopopulation/early_mean_speed_experience_ridge.ipynb`
+  uses 50 bout splits and 200 permutations with separate within-experience R2
+  correction (80 current points). User explicitly canceled general-result
+  comparisons: plot only Naive and Experienced, no general-population overlay.
+  No direct between-experience tests. Report animal/session composition because
+  the retained HERCULE neurons occur only in the naive group.
+- Record held-out MAE per real split and mean MAE for every permutation, alongside
+  R2, from the same predictions; MAE is descriptive, not tested. Optional core
+  record_mae=True enables this; existing R2-only notebook defaults stay unchanged.
+  `00-utils/pseudopopulation_experience_ridge.py` selects fixed groups, calls the
+  existing fast core and plots both metrics. Save exact selections, inventory,
+  both null tables, real scores, summary, parameters and plots under dated
+  population analyses/experience_ridge_statistics/. No resume/export machinery.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and

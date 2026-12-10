@@ -195,6 +195,34 @@ folder. Load statistics.pkl to replot without fitting. No estimators, checkpoint
 or resume support. Bands describe joint subset/split variability, not confidence
 intervals or independent animals; animal/session composition is not balanced.
 
+## Fixed naive/experienced ridge statistics
+
+[early_mean_speed_experience_ridge.ipynb](05-early-speed-pseudopopulation/early_mean_speed_experience_ridge.ipynb)
+reuses the existing population and ridge settings, retaining original pseudobouts
+and full-population speed targets. Group neurons by saved collection-session index:
+0-5 = Naive, 6-11 = Experienced; indices >=12 are outside scope. Include all neuron
+types without consulting classification. Keep all 339 experienced neurons and
+select 339 of 345 naive neurons once without replacement (seed42). Membership is
+fixed across all splits, bins, modes, conditions and permutations.
+
+Each group has separate maximum-R2 correction across its four curves/time bins
+(80 current points), with 50 bout splits and 200 permutations. MAE is descriptive,
+calculated from the same held-out predictions with no additional fits. The core
+statistics helper enables this with record_mae=True; existing notebooks retain
+their default R2-only behavior.
+
+The saved dictionary has `summary` indexed by
+(experience,condition,mode,bin_start_s), `observed_scores` with R2/MAE/alpha per
+real split and experience, and `null_curves`/`null_mae_curves` with one row per
+permutation and the same four column levels. `neuron_selections` lists the fixed
+selected IDs once; `neuron_inventory` retains all original axis metadata plus
+experience and selected flags, including excluded naive and later-session units.
+Parameters/seeds/source/code hashes identify the computation. Save statistics.pkl,
+summary.csv, neuron_selections.csv, parameters.json and R2/MAE PNGs under dated
+population `analyses/experience_ridge_statistics/`. Bands show 16-84% across bout
+splits with fixed neurons, not confidence intervals. No general result is loaded
+or overlaid; there are no between-group or MAE significance tests.
+
 ## Session-wise representation tables
 
 Analysis and evaluation use **two aligned pandas DataFrames**, `data` and
