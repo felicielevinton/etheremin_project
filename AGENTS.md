@@ -1091,6 +1091,18 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   recording reads or fitting. Its y scale updates for the selected interval.
   Tests also check raw-count quantification, shared heatmap normalization and
   the in-memory slider callback.
+- The final neuron-type section reuses cached speed-group unit traces for a
+  four-row (Motor/Sensory/Sensorimotor/None), two-column (tracking/playback)
+  PSTH figure. Keep common speed colors and shared axes, equal neuron weighting
+  and SEM across units. Match full IDs to df_clus_encoding_phd.pkl; missing IDs
+  remain unclassified, excluded only from type panels, never assigned to None.
+  recorded_units/recorded_unit_types retain all selected session units once;
+  neuron_type_inventory and neuron_type_coverage report overall/per-cell coverage.
+  type_population_psths, type_population_counts and type_psth_summary retain exact
+  memberships, means/SEMs and coverage. Count bouts once per session containing
+  the type, not once per neuron; bounds exclusions use the same session scope.
+  Type populations are not count- or session-matched. No additional recordings
+  or derived files are loaded/saved when replotting these cached type traces.
 
 ## Overall movement-bout characterisation
 

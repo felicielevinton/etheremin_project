@@ -118,6 +118,49 @@ class SpeedPopulationPsthTests(unittest.TestCase):
         scope['interval_slider'].close()
         scope['interval_output'].close()
         scope['plt'].close('all')
+        self.population_scope = scope
+
+    def test_neuron_type_split_preserves_ids_weights_counts_and_missing_labels(self):
+        self.test_population_weights_neurons_equally_and_reports_neural_bounds()
+        scope = self.population_scope
+        classifications = pd.DataFrame({'neuron_idx': ['a0', 'a1'], 'cluster_encoding': [0, 0]})
+        with patch('pandas.read_pickle', return_value=classifications), contextlib.redirect_stdout(io.StringIO()):
+            exec(SOURCES[7], scope)
+        motor = scope['type_population_psths'][('Motor', 0, 1)]
+        self.assertEqual(motor.index.tolist(), [(0, 'a0'), (0, 'a1')])
+        np.testing.assert_allclose(motor.iloc[:, 2], [10, 30])
+        self.assertEqual(scope['unclassified_units'].tolist(), [(1, 'b0')])
+        self.assertEqual(scope['neuron_type_inventory'].loc['None', 'n_units'], 0)
+        count = scope['type_population_counts'].loc[('Motor', 0, 1)]
+        self.assertEqual(count.to_dict(), dict(n_units=2, n_bouts=2, n_sessions=1, n_excluded=0))
+        self.assertEqual(scope['type_population_counts'].loc[('Motor', 0, 0), 'n_excluded'], 1)
+        self.assertEqual(scope['type_population_counts'].loc[('None', 0, 1), 'n_bouts'], 0)
+        coverage = scope['neuron_type_coverage']
+        self.assertTrue((coverage[['Motor', 'Sensory', 'Sensorimotor', 'None', 'unclassified_excluded']].sum(axis=1)
+                         == coverage['total_units']).all())
+        with patch('pickle.load') as recording_read, patch('pandas.read_pickle') as classification_read, patch('matplotlib.pyplot.show'):
+            exec(SOURCES[8], scope)
+            recording_read.assert_not_called()
+            classification_read.assert_not_called()
+        summary = scope['type_psth_summary']
+        result = summary.loc[summary['neuron_type'].eq('Motor') & summary['condition'].eq(0)
+                             & summary['speed_group'].eq(1) & np.isclose(summary['time_s'], .05)].iloc[0]
+        self.assertEqual(result['mean_rate'], 20.)
+        self.assertAlmostEqual(result['sem_rate'], 10.)
+        self.assertTrue(summary.loc[summary['neuron_type'].eq('None'), 'mean_rate'].isna().all())
+        axes = scope['axes_by_type']
+        self.assertEqual(axes.shape, (4, 2))
+        self.assertTrue(axes[0, 0].get_shared_y_axes().joined(axes[0, 0], axes[-1, -1]))
+        scope['plt'].close('all')
+        # A real assigned None must remain distinct from the unmatched b0 ID.
+        classifications.loc[1, 'cluster_encoding'] = 3
+        with patch('pandas.read_pickle', return_value=classifications), contextlib.redirect_stdout(io.StringIO()):
+            exec(SOURCES[7], scope)
+        self.assertEqual(scope['type_population_psths'][('None', 0, 1)].index.tolist(), [(0, 'a1')])
+        for invalid in [pd.concat([classifications, classifications.iloc[:1]]),
+                        classifications.assign(cluster_encoding=[0, 7])]:
+            with patch('pandas.read_pickle', return_value=invalid), self.assertRaises(ValueError):
+                exec(SOURCES[7], scope)
 
     def test_peak_speed_plots_and_selector(self):
         self.test_population_weights_neurons_equally_and_reports_neural_bounds('peak_speed')
