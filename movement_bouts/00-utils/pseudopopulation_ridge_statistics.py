@@ -128,12 +128,16 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
     repeat, shared across conditions, modes, bins and all target assignments.
     record_mae also retains held-out MAE per real split and mean MAE per
     permutation/cell, without adding significance tests or model fits.
+    n_permutations=None runs only the observed fits.
     """
     for name, value, minimum in [("n_splits", n_splits, 1), ("n_permutations", n_permutations, 1),
                                   ("inner_folds", inner_folds, 2), ("random_state", random_state, 0),
                                   ("permutation_seed", permutation_seed, 0)]:
+        if name == "n_permutations" and value is None:
+            continue
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or value < minimum:
             raise ValueError(f"{name} must be an integer >= {minimum}.")
+    n_permutations = 0 if n_permutations is None else n_permutations
     if not np.isfinite(test_size) or not 0 < test_size < 1:
         raise ValueError("test_size must be between zero and one.")
     if not isinstance(record_mae, (bool, np.bool_)):
@@ -183,9 +187,11 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
                 null_mae.append(scores.groupby(CELL_KEY, sort=False).mae.mean().reindex(observed.index).to_numpy())
             if progress:
                 progress(f"Permutation {permutation_id+1}/{n_permutations}")
-    null = np.stack(null)
-    summary = r2_pvalues(observed.to_numpy(), null)
-    summary.index = observed.index
+    if n_permutations:
+        null = np.stack(null)
+        summary = r2_pvalues(observed.to_numpy(), null).set_axis(observed.index)
+    else:
+        summary = observed.rename("observed_r2").to_frame()
     summary["bin_end_s"] = summary.index.get_level_values("bin_start_s") + prepared["settings"]["bin_width_s"]
     result = dict(summary=summary, observed_scores=observed_scores,
                 null_curves=pd.DataFrame(null, index=pd.Index(range(n_permutations), name="permutation_id"),
@@ -195,10 +201,11 @@ def compute_ridge_statistics(prepared, *, analysis_window_s=(-.5, 0), target_col
         result["neuron_columns_by_repeat"] = pd.DataFrame(
             columns, index=pd.Index(range(n_splits), name="repeat"))
     if record_mae:
-        null_mae = np.stack(null_mae)
         summary["observed_mae"] = observed_scores.groupby(CELL_KEY, sort=False).mae.mean()
-        summary["null_mae_mean"] = null_mae.mean(axis=0)
-        summary["null_mae_low"], summary["null_mae_high"] = np.quantile(null_mae, [.025, .975], axis=0)
+        if n_permutations:
+            null_mae = np.stack(null_mae)
+            summary["null_mae_mean"] = null_mae.mean(axis=0)
+            summary["null_mae_low"], summary["null_mae_high"] = np.quantile(null_mae, [.025, .975], axis=0)
         result["null_mae_curves"] = pd.DataFrame(null_mae,
             index=result["null_curves"].index, columns=observed.index)
     return result

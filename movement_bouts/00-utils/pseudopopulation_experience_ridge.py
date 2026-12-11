@@ -3,7 +3,8 @@
 import numpy as np
 import pandas as pd
 
-from pseudopopulation_matching import CONDITIONS
+from pseudopopulation_matching import CONDITIONS, ROW_NAMES
+from pseudopopulation_psth import summarize_pseudobout_speed
 from pseudopopulation_ridge_statistics import CELL_KEY, compute_ridge_statistics
 
 EXPERIENCE_GROUPS = ("Naive", "Experienced")
@@ -40,6 +41,35 @@ def select_experience_neurons(neuron_axis, *, neuron_seed=42):
     return inventory, selections
 
 
+def experience_speed_filter(source_metadata, selections, speed_metadata, *, max_median_error=None,
+                            max_speed_iqr=None):
+    """Return one inclusion decision per pseudobout shared by both cohorts."""
+    if max_median_error is None and max_speed_iqr is None:
+        raise ValueError("Set at least one speed cutoff when enabling the filter.")
+    for name, value in [("max_median_error", max_median_error), ("max_speed_iqr", max_speed_iqr)]:
+        if value is not None and (isinstance(value, (bool, np.bool_)) or
+                not isinstance(value, (int, float, np.integer, np.floating)) or
+                not np.isfinite(value) or value < 0):
+            raise ValueError(f"{name} must be a nonnegative finite number or None.")
+
+    target = speed_metadata.set_index(ROW_NAMES)["early_speed_median"]
+    errors, iqrs = {}, {}
+    for name in EXPERIENCE_GROUPS:
+        sessions = selections.loc[selections.experience.eq(name), "idx"].unique()
+        cohort = summarize_pseudobout_speed(source_metadata.loc[source_metadata.idx.isin(sessions)],
+            expected_keys=speed_metadata, session_indices=sessions)
+        errors[name] = cohort.speed_median.sub(target).abs()
+        iqrs[name] = cohort.speed_q75.sub(cohort.speed_q25)
+
+    rows = target.to_frame()
+    rows["max_median_error"] = pd.DataFrame(errors).max(axis=1)
+    rows["max_speed_iqr"] = pd.DataFrame(iqrs).max(axis=1)
+    rows["median_fails"] = rows.max_median_error.gt(np.inf if max_median_error is None else max_median_error)
+    rows["iqr_fails"] = rows.max_speed_iqr.gt(np.inf if max_speed_iqr is None else max_speed_iqr)
+    rows["kept"] = ~(rows.median_fails | rows.iqr_fails)
+    return rows
+
+
 def compute_experience_ridge_statistics(prepared, *, n_splits=50, n_permutations=200,
                                       neuron_seed=42, analysis_window_s=(-1., 1.),
                                       target_column="early_speed_median", test_size=.2,
@@ -73,7 +103,8 @@ def compute_experience_ridge_statistics(prepared, *, n_splits=50, n_permutations
     settings = {**result["settings"], "n_neurons": len(columns), "neuron_seed": int(neuron_seed),
         "session_ranges_1based": {"Naive": [1, 6], "Experienced": [7, 12]},
         "sampling": "one_fixed_naive_subsample_without_replacement_all_experienced_neurons",
-        "correction": "maximum_R2_within_each_experience_across_conditions_modes_bins",
+        "correction": ("maximum_R2_within_each_experience_across_conditions_modes_bins"
+                       if n_permutations is not None else None),
         "points_per_group": {name: len(value["summary"]) for name, value in results.items()},
         "real_band": "16th-84th percentiles across train/test splits with fixed neurons"}
     return dict(
@@ -99,7 +130,8 @@ def plot_experience_ridge_statistics(result, *, metric="r2"):
     conditions = list(rows.condition.unique())
     modes = list(rows["mode"].unique())
     groups = list(rows.experience.unique())
-    stride = 2 if metric == "r2" else 1
+    has_null = result["settings"]["n_permutations"] > 0
+    stride = 2 if metric == "r2" and has_null else 1
     layout = {"height_ratios": [5, 1.2]*len(modes)} if stride == 2 else {}
     fig, axes = plt.subplots(stride*len(modes), len(conditions), squeeze=False,
         figsize=(7*len(conditions), (5 if stride == 2 else 4)*len(modes)), sharex="col",
@@ -116,15 +148,17 @@ def plot_experience_ridge_statistics(result, *, metric="r2"):
                 color = EXPERIENCE_COLORS[name]
                 ax.plot(x, curve[mean_column], color=color, lw=2, marker="o", ms=3)
                 ax.fill_between(x, curve[f"{band}_low"], curve[f"{band}_high"], color=color, alpha=.12)
-                ax.plot(x, curve[null_column], color=color, lw=1.5, ls=(0, (2, 2)), alpha=.8)
+                if has_null:
+                    ax.plot(x, curve[null_column], color=color, lw=1.5, ls=(0, (2, 2)), alpha=.8)
                 if stride == 2:
                     significant = curve.significant.to_numpy()
                     axes[stride*row+1, col].scatter(x[significant], np.full(significant.sum(), lane), color=color, s=22)
             ax.set(title=f"{CONDITIONS[condition]} | {mode.replace('_', ' ')}",
                    ylabel="Mean held-out R-squared" if metric == "r2" else "Mean held-out MAE (position units/s)")
             ax.axvline(0, color=".5", lw=1)
-            if stride == 2:
+            if metric == "r2":
                 ax.axhline(0, color=".6", lw=1, ls=":")
+            if stride == 2:
                 lane_ax = axes[stride*row+1, col]
                 lane_ax.set(yticks=range(len(groups)), yticklabels=groups, ylim=(-.6, len(groups)-.4),
                     xlabel="Time from movement onset (s)", title="Within-group max-corrected p <= 0.05")
@@ -134,10 +168,13 @@ def plot_experience_ridge_statistics(result, *, metric="r2"):
             else:
                 ax.set_xlabel("Time from movement onset (s)")
     handles = [Line2D([], [], color=EXPERIENCE_COLORS[name], lw=2, label=name) for name in groups]
-    handles += [Line2D([], [], color=".3", lw=2, label="Real"),
-                Line2D([], [], color=".3", lw=2, ls=(0, (2, 2)), label="Null")]
+    if has_null:
+        handles += [Line2D([], [], color=".3", lw=2, label="Real"),
+                    Line2D([], [], color=".3", lw=2, ls=(0, (2, 2)), label="Null")]
     axes[0, 0].legend(handles=handles, ncol=2, handlelength=4.5, fontsize=9)
+    speed_filter = result["settings"].get("speed_filter", {})
+    sample = " | Speed filter applied" if speed_filter.get("enabled") else ""
     fig.suptitle(f"{result['settings']['n_neurons']} fixed neurons/group | "
-        f"{result['settings']['n_splits']} splits | {result['settings']['n_permutations']} permutations\n"
+        f"{result['settings']['n_splits']} splits | {result['settings']['n_permutations']} permutations{sample}\n"
         "Shading: 16-84% across train/test splits; not a confidence interval")
     return fig, axes

@@ -173,7 +173,9 @@ class ExperienceRidgeTests(unittest.TestCase):
                 statistics=copy.deepcopy(self.result), repo_dir=repo,
                 r2_figure=figures["r2"], mae_figure=figures["mae"],
                 datetime=datetime, hashlib=hashlib, json=json, pd=pd)
-            exec(compile("".join(notebook["cells"][15]["source"]), "experience_save", "exec"), scope)
+            save_cell = next("".join(cell["source"]) for cell in notebook["cells"]
+                             if cell["cell_type"] == "code" and "output_dir.mkdir(parents=True)" in "".join(cell["source"]))
+            exec(compile(save_cell, "experience_save", "exec"), scope)
             loaded = pd.read_pickle(scope["output_dir"]/"statistics.pkl")
             for key in ("summary", "neuron_selections", "neuron_inventory", "null_mae_curves"):
                 pd.testing.assert_frame_equal(loaded[key], self.result[key])
