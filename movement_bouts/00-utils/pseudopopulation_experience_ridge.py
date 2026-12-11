@@ -7,7 +7,7 @@ from pseudopopulation_matching import CONDITIONS
 from pseudopopulation_ridge_statistics import CELL_KEY, compute_ridge_statistics
 
 EXPERIENCE_GROUPS = ("Naive", "Experienced")
-EXPERIENCE_COLORS = {"Naive": "#2878B5", "Experienced": "#D97706"}
+EXPERIENCE_COLORS = {"Naive": "#159F95", "Experienced": "#FF7F2A"}
 
 
 def select_experience_neurons(neuron_axis, *, neuron_seed=42):

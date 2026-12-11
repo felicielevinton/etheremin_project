@@ -488,6 +488,9 @@ describe inspected data and should not be assumed to apply to every animal or se
 
 - Prefer direct access such as `features[session][column]` over extra intermediate feature tables.
 - Use red for tracking and black for playback, including mean lines and shaded bands.
+- When color identifies experience group, use teal (`#159F95`) for Naive and
+  orange (`#FF7F2A`) for Experienced. Reuse `EXPERIENCE_COLORS` from
+  `00-utils/pseudopopulation_experience_ridge.py` for lines, markers and shading.
 - In common neuron-group comparison graphs, color identifies type instead:
   Sensorimotor light green, Motor blue, Sensory yellow, None gray. Conditions use
   separate panels. Pairwise heatmap labels use these type colors; cell colors
