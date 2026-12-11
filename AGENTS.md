@@ -406,6 +406,32 @@
   both null tables, real scores, summary, parameters and plots under dated
   population analyses/experience_ridge_statistics/. No resume/export machinery.
 
+## Experience speed-target check
+
+- User asked to begin with the narrow metadata check before deciding whether to
+  rebuild cohort-specific matching. Do not implement the broader control list,
+  rematching or new decoder runs without further discussion.
+- `05-early-speed-pseudopopulation/early_mean_speed_experience_speed_check.ipynb`
+  selects completed experience run `20261211_023658_333172`, verifies source/axis
+  fingerprints and uses its exact saved neuron selections. Compare the original
+  global equal-session median (43 source entries, including 8 later sessions)
+  with naive-only (17 entries) and experienced-only (18) medians. No neuron
+  weighting, spike arrays, decoder fitting, automatic outlier filtering or label
+  changes. There are 240 pseudobouts and 480 cohort/pseudobout rows, split by
+  condition and original speed category. Absolute differences are label mismatch,
+  not neuronal prediction MAE.
+- Notebook plots cohort medians vs shared target, naive vs experienced paired
+  medians, absolute-error ECDFs and individual source speeds for the four largest
+  unique mismatches. ECDF symlog threshold0.01 changes display only. Save small
+  tables/pickle/provenance/PNGs in completed run `speed_target_check/`; refresh
+  only these diagnostics, never the decoder statistics or original metadata.
+- Initial numerical check: slow-category median absolute cohort/target errors
+  are about .005-.013 position units/s. Tracking-fast experienced median error
+  is .257 vs naive .023. Playback-fast includes large outliers: pseudobout0 has
+  shared target5.421919 and experienced median23.270624; pseudobout41 has shared
+  target23.115677 and naive median9.616616. Inspect full keys/individual source
+  speeds before interpreting consequences for decoding or choosing a rebuild.
+
 ## Focused UMAP comparison
 
 - `movement_bouts/02-session-wise-analyses/premotor_umap.ipynb` compares one session's all-neuron raw and

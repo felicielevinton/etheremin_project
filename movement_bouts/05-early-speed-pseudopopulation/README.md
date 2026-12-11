@@ -49,6 +49,16 @@ and plotted descriptively. Only naive/experienced curves are shown, with no
 general-population reference or direct between-group test. Final results and
 exact fixed selections save under `analyses/experience_ridge_statistics/`.
 
+[early_mean_speed_experience_speed_check.ipynb](early_mean_speed_experience_speed_check.ipynb)
+checks whether the shared speed targets represent the naive/experienced source
+bouts similarly. Select a completed experience run; it uses the exact saved
+neuron membership and verifies metadata hashes, without loading spike arrays
+or fitting models. Compare equal-session cohort medians with the original
+all-session median target, inspect condition/category-specific differences and
+the largest mismatches, including later-session contributions to the target.
+Executed results and small diagnostic files save beside the selected run in
+`speed_target_check/`. No rows are filtered, labels changed or matches rebuilt.
+
 Reuse the matching, shared extraction and neural-assembly notebooks in
 [03-pooled-bouts-analyses](../03-pooled-bouts-analyses/) and shared code in
 [00-utils](../00-utils/). Saved data remain under explicit target-specific runs
