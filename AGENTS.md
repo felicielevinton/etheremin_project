@@ -356,7 +356,7 @@
   errors within each pseudobout before computing R2 on the covered bouts,
   with equal bout weighting and the same speed variance for every model.
 - The rank comparison uses the same scoring for two disjoint groups of the
-  highest and lowest signed coefficients (default 300 units each), ranked
+  highest and lowest signed coefficients (default 200 units each), ranked
   per fit with ties in saved neuron order.
 - The viewer shows all signed coefficients in standardized units or a selected
   rank range in detail. It shows equal-neuron mean PSTHs for the highlighted

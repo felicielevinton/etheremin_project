@@ -127,7 +127,7 @@ def _evaluate_rank_readouts(x, speed, splits, alphas, rank_size, true_negative=N
 
 
 def simulate_speed_ridge_mixtures(prepared, saved_run, mixtures, *, calibration, activity_mode="baseline_subtracted",
-                                 rank_size=300, n_realizations=3, random_state=42, retune_alpha=True,
+                                 rank_size=200, n_realizations=3, random_state=42, retune_alpha=True,
                                  progress=None):
     """Sample full count trajectories and compare rank readouts on common splits."""
     settings = saved_run["settings"]
