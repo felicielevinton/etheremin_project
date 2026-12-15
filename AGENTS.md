@@ -341,14 +341,22 @@
   rank-deficient/constant neurons, unsorted/single alphas, ties and train-only scaling.
 - Test synthetic behavior plus a small real-data computation, not the full expensive
   permutation budget. User intends to run the full notebook on a faster home PC.
-- Statistics notebook section 6 is an alternative using existing scores.csv only:
-  one-sided Nadeau-Bengio corrected paired t-test on real-minus-shuffle held-out R2,
-  SE=SD*sqrt(1/n_splits+n_test/n_train), df=n_splits-1, Holm across all bins/curves.
-  No new fits or permutations. Pair on condition/mode/bin/repeat and validate both
-  scores/counts. Plot means with 16–84% split ranges and corrected significance lanes.
-  Save final results in corrected_resampled_<timestamp>/ under ridge_statistics/.
-  This is approximate model-comparison inference; retain difference skew diagnostics
-  and do not claim independent animal replication or an exact permutation p-value.
+
+## Early-speed ridge weights and equal-weight control
+
+- `05-early-speed-pseudopopulation/early_mean_speed_ridge_weights.ipynb` runs
+  independently from the statistics notebook. It uses an explicit saved ridge
+  run's population, splits, inner folds and penalties to recover the full
+  model's coefficients and check the saved held-out scores.
+- The control projects train-standardized neuron activity onto the unit-length
+  all-ones vector and tunes a separate penalty on the same inner folds. Plot
+  mean held-out R2 and paired differences with 16–84% ranges across splits.
+- The viewer shows all signed coefficients in standardized units or a selected
+  rank range in detail. It shows equal-neuron mean PSTHs for the highlighted
+  range and pins a single neuron's PSTHs on click. Use all pseudobouts in the
+  selected condition, shared speed edges (default 0, 3, 6, infinity), the
+  `coolwarm` palette and the selected decoder bin shaded. Keep the comparison
+  and PSTHs in memory and retain the default comparison figure in the notebook.
 
 ## Equal-size neuron-type ridge follow-up
 

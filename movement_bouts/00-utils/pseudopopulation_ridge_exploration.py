@@ -184,7 +184,7 @@ def prepare_ridge_unit_psths(population, grouping, *, parameters, neuron_axis,
 
 
 def make_ridge_weight_viewer(comparison, psths):
-    """Link ranked signed coefficients to one neuron's speed-group PSTHs on click."""
+    """Link ranked signed coefficients to individual and rank-range PSTHs."""
     import ipywidgets as widgets
     from matplotlib.colors import to_hex
     import plotly.graph_objects as go
@@ -208,26 +208,42 @@ def make_ridge_weight_viewer(comparison, psths):
         value=starts[starts < 0][-1] if (starts < 0).any() else starts[0], continuous_update=False)
     repeat = widgets.SelectionSlider(description="Split", options=[(str(r + 1), r) for r in repeats],
                                      continuous_update=False)
-    rank_window = widgets.IntRangeSlider(description="Ranks", min=1, max=len(axis),
-                                         value=(1, min(50, len(axis))), continuous_update=False)
+    weight_view = widgets.Dropdown(description="Weight view", options=[
+        ("All ranks", "all"), ("Range detail", "range")], style={"description_width": "initial"},
+        layout=widgets.Layout(width="205px"))
+    first_rank = widgets.BoundedIntText(description="First rank", min=1, max=len(axis), value=1,
+                                        continuous_update=False, style={"description_width": "initial"},
+                                        layout=widgets.Layout(width="155px"))
+    rows = widgets.Dropdown(description="Range size", options=[15, 30, 60, 120, 240], value=60,
+                            style={"description_width": "initial"},
+                            layout=widgets.Layout(width="155px"))
+    previous_page = widgets.Button(description="Previous", layout=widgets.Layout(width="90px"))
+    next_page = widgets.Button(description="Next", layout=widgets.Layout(width="70px"))
+    psth_view = widgets.ToggleButtons(description="PSTHs", options=[
+        ("Rank range", "range"), ("Single neuron", "unit")], style={"description_width": "initial"})
 
     weight_hover = "%{text}<br>Rank %{y}<br>Weight %{x:+.4g}<extra></extra>"
     weight_figure = go.FigureWidget([
         go.Bar(orientation="h", hovertemplate=weight_hover),
         go.Scatter(mode="markers", marker=dict(size=5), hovertemplate=weight_hover),
     ])
-    weight_figure.update_layout(template="plotly_white", height=510, showlegend=False,
+    weight_figure.update_layout(template="plotly_white", height=440, autosize=True,
+                                showlegend=False, dragmode=False,
+                                modebar_remove=["zoom", "pan", "select", "lasso", "zoomin",
+                                                "zoomout", "autoscale", "resetscale"],
                                 margin=dict(l=58, r=16, t=48, b=62), title="Signed neuron weights",
-                                xaxis=dict(title="Change in predicted speed per z-score", zeroline=True),
+                                xaxis=dict(title="Change in predicted speed per z-score", zeroline=True,
+                                           fixedrange=True),
                                 yaxis=dict(title="Rank", fixedrange=True))
     grouping = psths["grouping"]
     colors = [to_hex(color) for color in _speed_colors(grouping, "coolwarm")]
     psth_figure = go.FigureWidget([
-        go.Scatter(x=psths["time_s"], mode="lines", line=dict(color=color, width=2),
+        go.Scatter(x=psths["time_s"], mode="lines", line=dict(color=color, width=2.5),
                    hovertemplate="%{x:.3f} s<br>%{y:.2f} Hz<extra>%{fullData.name}</extra>")
         for color in colors
     ])
-    psth_figure.update_layout(template="plotly_white", height=510, margin=dict(l=62, r=18, t=62, b=105),
+    psth_figure.update_layout(template="plotly_white", height=445, autosize=True,
+                              margin=dict(l=62, r=18, t=62, b=105),
                               xaxis=dict(title="Time from movement onset (s)"),
                               legend=dict(title_text="Early speed (position units/s)", orientation="h",
                                           x=0, y=-.2))
@@ -236,12 +252,21 @@ def make_ridge_weight_viewer(comparison, psths):
     selection = widgets.HTML()
     chosen_unit, order, coefficients = None, None, None
 
+    def rank_bounds():
+        return first_rank.value, min(first_rank.value + rows.value - 1, len(axis))
+
     def update_psth():
         start = time_bin.value
-        rank = int(np.flatnonzero(order == chosen_unit)[0]) + 1
-        selection.value = (
-            f"<b>{escape(labels[chosen_unit])}</b> · rank {rank}/{len(axis)} · "
-            f"weight {coefficients[chosen_unit]:+.4g}")
+        range_mean = psth_view.value == "range"
+        if range_mean:
+            first, last = rank_bounds()
+            units = order[first - 1:last]
+            selection.value = f"<b>Ranks {first}–{last}</b> · mean across {len(units)} neurons"
+        else:
+            rank = int(np.flatnonzero(order == chosen_unit)[0]) + 1
+            selection.value = (
+                f"<b>{escape(labels[chosen_unit])}</b> · rank {rank}/{len(axis)} · "
+                f"weight {coefficients[chosen_unit]:+.4g}")
         with psth_figure.batch_update():
             psth_figure.layout.title.text = f"{escape(CONDITIONS[condition.value].title())} · Speed-group PSTHs"
             psth_figure.layout.yaxis.title.text = (
@@ -254,17 +279,38 @@ def make_ridge_weight_viewer(comparison, psths):
                 entry = grouping["groups"].loc[group]
                 high = "∞" if np.isposinf(entry.upper) else f"{entry.upper:g}"
                 trace.name = f"{entry.lower:g}–{high} (n={count})"
-                trace.y = psths["traces"][condition.value, mode.value, group][chosen_unit] if count else []
+                if count:
+                    rates = psths["traces"][condition.value, mode.value, group]
+                    trace.y = rates[units].mean(axis=0) if range_mean else rates[chosen_unit]
+                else:
+                    trace.y = []
 
-    def update_highlight():
-        colors = np.where(order == chosen_unit, "#c97524", "#577991").tolist()
+    def update_weight_plot(change=None):
+        first, last = rank_bounds()
+        overview = weight_view.value == "all"
+        low, high = (1, len(axis)) if overview else (first, last)
+        ranks = np.arange(low, high + 1)
+        units = order[low - 1:high]
+        values = coefficients[units]
+        text = [labels[unit] for unit in units]
+        colors = np.where((ranks >= first) & (ranks <= last), "#577991", "#aab9c5")
+        if psth_view.value == "unit":
+            colors[units == chosen_unit] = "#c97524"
+        limit = np.max(np.abs(values)) * 1.08 or 1.0
         with weight_figure.batch_update():
             for trace in weight_figure.data:
-                trace.marker.color = colors
+                trace.x, trace.y = values, ranks
+                trace.text, trace.customdata = text, units
+                trace.marker.color = colors.tolist()
+            weight_figure.data[1].marker.size = 2 if overview else 5
+            weight_figure.layout.xaxis.range = [-limit, limit]
+            weight_figure.layout.yaxis.range = [high + .5, low - .5]
+        previous_page.disabled = first == 1
+        next_page.disabled = last == len(axis)
 
-    def update_rank_window(change=None):
-        low, high = rank_window.value
-        weight_figure.layout.yaxis.range = [high + .5, low - .5]
+    def update_views(change=None):
+        update_weight_plot()
+        update_psth()
 
     def update_model(change=None):
         nonlocal chosen_unit, order, coefficients
@@ -272,34 +318,32 @@ def make_ridge_weight_viewer(comparison, psths):
         order = np.argsort(-coefficients, kind="stable")
         if chosen_unit is None:
             chosen_unit = order[0]
-        ranks = np.arange(1, len(axis) + 1)
-        ranked_labels = [labels[i] for i in order]
-        with weight_figure.batch_update():
-            for trace in weight_figure.data:
-                trace.x, trace.y = coefficients[order], ranks
-                trace.text = ranked_labels
-            update_highlight()
-        update_psth()
+        update_views()
 
     def select_unit(trace, points, state):
         nonlocal chosen_unit
         if points.point_inds:
-            chosen_unit = order[points.point_inds[0]]
-            update_highlight()
-            update_psth()
+            chosen_unit = int(trace.customdata[points.point_inds[0]])
+            if psth_view.value == "unit":
+                update_views()
+            else:
+                psth_view.value = "unit"
 
     for control in (condition, mode, time_bin, repeat):
         control.observe(update_model, names="value")
-    rank_window.observe(update_rank_window, names="value")
+    for control in (first_rank, rows, psth_view):
+        control.observe(update_views, names="value")
+    weight_view.observe(update_weight_plot, names="value")
+    previous_page.on_click(lambda _: setattr(first_rank, "value", max(1, first_rank.value - rows.value)))
+    next_page.on_click(lambda _: setattr(first_rank, "value", min(len(axis), first_rank.value + rows.value)))
     for trace in weight_figure.data:
         trace.on_click(select_unit)
-    update_rank_window()
     update_model()
-    left = widgets.Box([weight_figure], layout=widgets.Layout(flex="2", min_width="280px"))
-    right = widgets.Box([psth_figure], layout=widgets.Layout(flex="3", min_width="350px"))
+    wrap = widgets.Layout(flex_flow="row wrap", align_items="center")
     return widgets.VBox([
-        widgets.HBox([condition, mode], layout=widgets.Layout(flex_flow="row wrap")),
-        widgets.HBox([time_bin, repeat, rank_window], layout=widgets.Layout(flex_flow="row wrap")),
-        selection,
-        widgets.HBox([left, right], layout=widgets.Layout(flex_flow="row wrap")),
-    ])
+        widgets.HBox([condition, mode, time_bin, repeat], layout=wrap),
+        widgets.HBox([weight_view, first_rank, rows, previous_page, next_page], layout=wrap),
+        widgets.Box([weight_figure], layout=widgets.Layout(width="100%", overflow="auto")),
+        widgets.HBox([psth_view, selection], layout=wrap),
+        widgets.Box([psth_figure], layout=widgets.Layout(width="100%", overflow="auto")),
+    ], layout=widgets.Layout(width="100%"))
