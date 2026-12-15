@@ -1,0 +1,305 @@
+"""Compare saved full ridge with an equal-weight decoder and inspect unit responses."""
+
+from html import escape
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.preprocessing import StandardScaler
+from threadpoolctl import threadpool_limits
+
+from psth import prepare_psth_rates
+from pseudopopulation_matching import CONDITIONS, ROW_NAMES
+from pseudopopulation_psth import _speed_colors
+from pseudopopulation_ridge import _validate_inputs
+
+
+MODEL_KEY = ["condition", "mode", "bin_start_s", "repeat"]
+MODE_NAMES = {"raw": "Raw", "baseline_subtracted": "Baseline-subtracted"}
+
+
+def _equal_weight_alpha(x, y, folds, alphas, direction):
+    """Train and validate one slope per alpha along the all-ones direction."""
+    errors = np.zeros(len(alphas))
+    for fit, validation in folds:
+        scaler = StandardScaler().fit(x[fit])
+        train = scaler.transform(x[fit]) @ direction
+        valid = scaler.transform(x[validation]) @ direction
+        center = train.mean()
+        train -= center
+        mean_y = y[fit].mean()
+        # Closed-form scalar ridge with an unpenalized intercept.
+        slopes = (train @ (y[fit] - mean_y)) / (train @ train + alphas)
+        predicted = mean_y + (valid - center)[:, None] * slopes
+        errors += np.abs(predicted - y[validation, None]).mean(axis=0)
+    return float(alphas[np.argmin(errors)])
+
+
+def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
+    """Fit the control on saved folds and recover full-model coefficients in z-score units."""
+    settings = saved_run["settings"]
+    if (not settings["standardize_neurons"] or not prepared["neuron_axis"].equals(saved_run["neuron_axis"])
+            or prepared["settings"] != saved_run["preparation_settings"]):
+        raise ValueError("Prepared activity must match the saved standardized ridge run.")
+    target = settings["target_column"]
+    selected, keys, bins = _validate_inputs(prepared, settings["analysis_window_s"], target)
+    alphas = np.asarray(settings["alphas"], dtype=float)
+    splits = saved_run["splits"]
+    full_scores = saved_run["scores"].query("fit_kind == 'real' and partition == 'test'")
+    full_scores = full_scores.set_index(MODEL_KEY, verify_integrity=True)
+    neuron_axis = prepared["neuron_axis"]
+    direction = np.full(len(neuron_axis), 1 / np.sqrt(len(neuron_axis)))
+    repeats = range(settings["n_repeats"])
+    conditions = keys.get_level_values("condition").unique()
+    expected_cells = pd.MultiIndex.from_product(
+        [conditions, prepared["data"], bins, repeats], names=MODEL_KEY)
+    if len(full_scores) != len(expected_cells) or not expected_cells.isin(full_scores.index).all():
+        raise ValueError("Saved real scores must cover every condition, mode, bin and split.")
+    first = selected.xs(bins[0], level="bin_start_s")
+    weights, scores = [], []
+    with threadpool_limits(limits=1):
+        for condition in conditions:
+            condition_keys = keys[keys.get_level_values("condition") == condition]
+            activity = {(mode, start): data.xs(start, level="bin_start_s").loc[condition_keys].to_numpy(dtype=float)
+                        for mode, data in prepared["data"].items() for start in bins}
+            for repeat in repeats:
+                # Preserve the row order used in the original sklearn fits.
+                assignment = splits.loc[splits.condition.eq(condition) & splits.repeat.eq(repeat)]
+                assignment = assignment.set_index(ROW_NAMES, verify_integrity=True)
+                if len(assignment) != len(condition_keys) or not condition_keys.isin(assignment.index).all():
+                    raise ValueError("Saved split assignments must cover the original pseudobouts.")
+                positions = condition_keys.get_indexer(assignment.index)
+                y = first.loc[assignment.index, target].to_numpy(dtype=float)
+                if not np.allclose(y, assignment.speed_true, atol=1e-12, rtol=0):
+                    raise ValueError("Saved split targets disagree with prepared speeds.")
+                train = assignment.partition.eq("train").to_numpy()
+                test = assignment.partition.eq("test").to_numpy()
+                validation_ids = assignment.loc[train, "inner_validation_fold"].to_numpy()
+                if (not np.all(train | test) or not (train.any() and test.any())
+                        or not np.array_equal(np.unique(validation_ids), np.arange(settings["inner_folds"]))):
+                    raise ValueError("Saved train/test partitions or inner folds are incomplete.")
+                folds = [(validation_ids != fold, validation_ids == fold)
+                         for fold in range(settings["inner_folds"])]
+                for (mode, start), data in activity.items():
+                    cell = (condition, mode, start, repeat)
+                    original = full_scores.loc[cell]
+                    x = data[positions]
+                    x_train, x_test = x[train], x[test]
+                    y_train, y_test = y[train], y[test]
+                    scaler = StandardScaler().fit(x_train)
+                    z_train, z_test = scaler.transform(x_train), scaler.transform(x_test)
+                    full = Ridge(alpha=original.alpha, solver="cholesky").fit(z_train, y_train)
+                    full_pred = full.predict(z_test)
+                    actual = [r2_score(y_test, full_pred), mean_absolute_error(y_test, full_pred)]
+                    if not np.allclose(actual, [original.r2, original.mae], rtol=1e-8, atol=1e-10):
+                        raise ValueError(f"Recovered full model disagrees with saved held-out scores at {cell}.")
+                    alpha = _equal_weight_alpha(x_train, y_train, folds, alphas, direction)
+                    summed_train = (z_train @ direction).reshape(-1, 1)
+                    summed_test = (z_test @ direction).reshape(-1, 1)
+                    control = Ridge(alpha=alpha, solver="cholesky").fit(summed_train, y_train)
+                    control_r2 = r2_score(y_test, control.predict(summed_test))
+                    weights.append(full.coef_)
+                    scores.append(dict(zip(MODEL_KEY, cell), bin_end_s=float(original.bin_end_s),
+                                       full_r2=float(original.r2), equal_weight_r2=control_r2,
+                                       r2_difference=float(original.r2) - control_r2,
+                                       full_alpha=float(original.alpha), equal_weight_alpha=alpha))
+                if progress is not None:
+                    progress()
+    scores = pd.DataFrame(scores).set_index(MODEL_KEY)
+    coefficients = pd.DataFrame(np.stack(weights), index=scores.index, columns=neuron_axis.index)
+    return dict(scores=scores, weights=coefficients, neuron_axis=neuron_axis.copy())
+
+
+def plot_equal_weight_comparison(comparison):
+    """Held-out R² and paired differences, with descriptive split ranges."""
+    import matplotlib.pyplot as plt
+
+    scores = comparison["scores"].reset_index()
+    modes = scores["mode"].unique()
+    conditions = scores["condition"].unique()
+    fig, axes = plt.subplots(2 * len(modes), len(conditions), figsize=(6 * len(conditions), 4.7 * len(modes)),
+                             squeeze=False, sharex=True, sharey="row", layout="constrained")
+    for row, mode in enumerate(modes):
+        for col, condition in enumerate(conditions):
+            part = scores.loc[scores["mode"].eq(mode) & scores.condition.eq(condition)]
+            center = part.groupby("bin_start_s")["bin_end_s"].first()
+            time = (center.index.to_numpy() + center.to_numpy()) / 2
+            color = {0: "red", 1: "black"}[condition]
+            score_ax, gap_ax = axes[2 * row:2 * row + 2, col]
+            for ax, metric, hue, label in [
+                (score_ax, "full_r2", color, "Full ridge"),
+                (score_ax, "equal_weight_r2", ".45", "Equal weights"),
+                (gap_ax, "r2_difference", color, "Full − equal"),
+            ]:
+                across_splits = part.groupby("bin_start_s")[metric]
+                ax.plot(time, across_splits.mean(), color=hue, label=label)
+                ax.fill_between(time, across_splits.quantile(.16), across_splits.quantile(.84),
+                                color=hue, alpha=.12, linewidth=0)
+            for ax in (score_ax, gap_ax):
+                ax.axhline(0, color=".75", linewidth=1, zorder=0)
+                ax.axvline(0, color=".75", linewidth=1, zorder=0)
+            score_ax.set(title=f"{CONDITIONS[condition].title()} · {MODE_NAMES[mode]}", ylabel="Held-out R²")
+            score_ax.legend(loc="best")
+            gap_ax.set(ylabel="Paired ΔR²\nFull − equal")
+    for ax in axes[-1]:
+        ax.set_xlabel("Time from movement onset (s)")
+    return fig
+
+
+def prepare_ridge_unit_psths(population, grouping, *, parameters, neuron_axis,
+                            baseline_window_s, smoothing_sigma_s=.01):
+    """Cache per-neuron traces pooling both matching categories within each condition."""
+    keys = pd.MultiIndex.from_frame(population[ROW_NAMES])
+    assigned = grouping["assignments"]
+    if not keys.is_unique or len(keys) != len(assigned) or not keys.isin(assigned.index).all():
+        raise ValueError("Speed assignments must cover the complete pseudobout population.")
+    assigned = assigned.reindex(keys)
+    modes = {"raw": None}
+    if baseline_window_s is not None:
+        modes["baseline_subtracted"] = baseline_window_s
+    expected_shape = (len(neuron_axis), parameters["n_time_bins"])
+    conditions = keys.get_level_values("condition")
+    traces, counts_by_group = {}, {}
+    settings = dict(dt=parameters["DT"], window_s=parameters["window_s"], bin_width_s=parameters["DT"],
+                    smoothing_sigma_s=smoothing_sigma_s)
+    for condition in conditions.unique():
+        for group in grouping["groups"].index:
+            mask = (conditions == condition) & assigned.speed_group.eq(group).to_numpy()
+            count = int(mask.sum())
+            counts_by_group[condition, group] = count
+            if count == 0:
+                continue
+            total = np.zeros(expected_shape)
+            for counts in population.loc[mask, "spike_counts"]:
+                if counts.shape != expected_shape:
+                    raise ValueError("PSTH count arrays must match the saved neuron and time axes.")
+                total += counts
+            mean_counts = total / count
+            # Rate conversion, baseline subtraction and smoothing are all linear.
+            for mode, baseline in modes.items():
+                traces[condition, mode, group], time = prepare_psth_rates(
+                    mean_counts, baseline_window_s=baseline, **settings)
+    return dict(traces=traces, counts=counts_by_group, time_s=time, grouping=grouping, neuron_axis=neuron_axis)
+
+
+def make_ridge_weight_viewer(comparison, psths):
+    """Link ranked signed coefficients to one neuron's speed-group PSTHs on click."""
+    import ipywidgets as widgets
+    from matplotlib.colors import to_hex
+    import plotly.graph_objects as go
+
+    weights, scores = comparison["weights"], comparison["scores"]
+    axis = comparison["neuron_axis"]
+    if not axis.equals(psths["neuron_axis"]):
+        raise ValueError("Weights and PSTHs must have the same saved neuron axis.")
+    names = axis["neuron_id"].astype(str).to_numpy()
+    labels = [f"{neuron_id} · idx {idx}" for neuron_id, idx in zip(names, axis["idx"])]
+    index = weights.index
+    conditions = index.get_level_values("condition").unique()
+    modes = index.get_level_values("mode").unique()
+    starts = np.sort(index.get_level_values("bin_start_s").unique())
+    repeats = np.sort(index.get_level_values("repeat").unique())
+    ends = scores.reset_index().groupby("bin_start_s").bin_end_s.first()
+    condition = widgets.Dropdown(description="Condition", options=[(CONDITIONS[c].title(), c) for c in conditions])
+    mode = widgets.Dropdown(description="Activity", options=[(MODE_NAMES[m], m) for m in modes])
+    time_bin = widgets.SelectionSlider(description="Time bin", options=[
+        (f"[{start:g}, {ends.loc[start]:g}) s", start) for start in starts],
+        value=starts[starts < 0][-1] if (starts < 0).any() else starts[0], continuous_update=False)
+    repeat = widgets.SelectionSlider(description="Split", options=[(str(r + 1), r) for r in repeats],
+                                     continuous_update=False)
+    rank_window = widgets.IntRangeSlider(description="Ranks", min=1, max=len(axis),
+                                         value=(1, min(50, len(axis))), continuous_update=False)
+
+    weight_hover = "%{text}<br>Rank %{y}<br>Weight %{x:+.4g}<extra></extra>"
+    weight_figure = go.FigureWidget([
+        go.Bar(orientation="h", hovertemplate=weight_hover),
+        go.Scatter(mode="markers", marker=dict(size=5), hovertemplate=weight_hover),
+    ])
+    weight_figure.update_layout(template="plotly_white", height=510, showlegend=False,
+                                margin=dict(l=58, r=16, t=48, b=62), title="Signed neuron weights",
+                                xaxis=dict(title="Change in predicted speed per z-score", zeroline=True),
+                                yaxis=dict(title="Rank", fixedrange=True))
+    grouping = psths["grouping"]
+    colors = [to_hex(color) for color in _speed_colors(grouping, "coolwarm")]
+    psth_figure = go.FigureWidget([
+        go.Scatter(x=psths["time_s"], mode="lines", line=dict(color=color, width=2),
+                   hovertemplate="%{x:.3f} s<br>%{y:.2f} Hz<extra>%{fullData.name}</extra>")
+        for color in colors
+    ])
+    psth_figure.update_layout(template="plotly_white", height=510, margin=dict(l=62, r=18, t=62, b=105),
+                              xaxis=dict(title="Time from movement onset (s)"),
+                              legend=dict(title_text="Early speed (position units/s)", orientation="h",
+                                          x=0, y=-.2))
+    psth_figure.add_vrect(x0=0, x1=0, fillcolor="#727d86", opacity=.19, line_width=0, layer="below")
+    psth_figure.add_vline(x=0, line_width=1, line_color="#7c8287", line_dash="dot")
+    selection = widgets.HTML()
+    chosen_unit, order, coefficients = None, None, None
+
+    def update_psth():
+        start = time_bin.value
+        rank = int(np.flatnonzero(order == chosen_unit)[0]) + 1
+        selection.value = (
+            f"<b>{escape(labels[chosen_unit])}</b> · rank {rank}/{len(axis)} · "
+            f"weight {coefficients[chosen_unit]:+.4g}")
+        with psth_figure.batch_update():
+            psth_figure.layout.title.text = f"{escape(CONDITIONS[condition.value].title())} · Speed-group PSTHs"
+            psth_figure.layout.yaxis.title.text = (
+                "Firing rate (Hz)" if mode.value == "raw" else "Baseline-subtracted rate (Hz)")
+            psth_figure.layout.shapes[0].x0 = start
+            psth_figure.layout.shapes[0].x1 = ends.loc[start]
+            for group, trace in zip(grouping["groups"].index, psth_figure.data):
+                count = psths["counts"][condition.value, group]
+                trace.visible = count > 0
+                entry = grouping["groups"].loc[group]
+                high = "∞" if np.isposinf(entry.upper) else f"{entry.upper:g}"
+                trace.name = f"{entry.lower:g}–{high} (n={count})"
+                trace.y = psths["traces"][condition.value, mode.value, group][chosen_unit] if count else []
+
+    def update_highlight():
+        colors = np.where(order == chosen_unit, "#c97524", "#577991").tolist()
+        with weight_figure.batch_update():
+            for trace in weight_figure.data:
+                trace.marker.color = colors
+
+    def update_rank_window(change=None):
+        low, high = rank_window.value
+        weight_figure.layout.yaxis.range = [high + .5, low - .5]
+
+    def update_model(change=None):
+        nonlocal chosen_unit, order, coefficients
+        coefficients = weights.loc[condition.value, mode.value, time_bin.value, repeat.value].to_numpy()
+        order = np.argsort(-coefficients, kind="stable")
+        if chosen_unit is None:
+            chosen_unit = order[0]
+        ranks = np.arange(1, len(axis) + 1)
+        ranked_labels = [labels[i] for i in order]
+        with weight_figure.batch_update():
+            for trace in weight_figure.data:
+                trace.x, trace.y = coefficients[order], ranks
+                trace.text = ranked_labels
+            update_highlight()
+        update_psth()
+
+    def select_unit(trace, points, state):
+        nonlocal chosen_unit
+        if points.point_inds:
+            chosen_unit = order[points.point_inds[0]]
+            update_highlight()
+            update_psth()
+
+    for control in (condition, mode, time_bin, repeat):
+        control.observe(update_model, names="value")
+    rank_window.observe(update_rank_window, names="value")
+    for trace in weight_figure.data:
+        trace.on_click(select_unit)
+    update_rank_window()
+    update_model()
+    left = widgets.Box([weight_figure], layout=widgets.Layout(flex="2", min_width="280px"))
+    right = widgets.Box([psth_figure], layout=widgets.Layout(flex="3", min_width="350px"))
+    return widgets.VBox([
+        widgets.HBox([condition, mode], layout=widgets.Layout(flex_flow="row wrap")),
+        widgets.HBox([time_bin, repeat, rank_window], layout=widgets.Layout(flex_flow="row wrap")),
+        selection,
+        widgets.HBox([left, right], layout=widgets.Layout(flex_flow="row wrap")),
+    ])
