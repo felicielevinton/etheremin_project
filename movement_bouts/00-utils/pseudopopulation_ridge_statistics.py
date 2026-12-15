@@ -16,7 +16,7 @@ from pseudopopulation_ridge import _validate_inputs
 CELL_KEY = ["condition", "mode", "bin_start_s"]
 
 
-def _ridge_cv_predict(activity, speed, test_activity, inner, alphas):
+def _ridge_cv_fit(activity, speed, inner, alphas):
     """Share training-fold scaling and eigendecomposition across all alphas.
 
     This evaluates the same unweighted mean of inner-fold validation MAEs as
@@ -53,12 +53,18 @@ def _ridge_cv_predict(activity, speed, test_activity, inner, alphas):
         reference = GridSearchCV(make_pipeline(StandardScaler(), Ridge(solver="cholesky")),
             {"ridge__alpha": alphas.tolist()}, scoring="neg_mean_absolute_error",
             cv=inner, refit=True, n_jobs=1, error_score="raise").fit(activity, speed)
-        return (float(reference.best_params_["ridge__alpha"]), reference.predict(test_activity),
+        return (reference.best_estimator_.named_steps["standardscaler"],
+                reference.best_estimator_.named_steps["ridge"],
                 -reference.cv_results_["mean_test_score"])
     best_alpha = float(alphas[np.argmin(mean_mae)])
     scaler = StandardScaler().fit(activity)
     model = Ridge(alpha=best_alpha, solver="cholesky").fit(scaler.transform(activity), speed)
-    return best_alpha, model.predict(scaler.transform(test_activity)), mean_mae
+    return scaler, model, mean_mae
+
+
+def _ridge_cv_predict(activity, speed, test_activity, inner, alphas):
+    scaler, model, mean_mae = _ridge_cv_fit(activity, speed, inner, alphas)
+    return float(model.alpha), model.predict(scaler.transform(test_activity)), mean_mae
 
 
 def _score(groups, settings, permutation_id, neuron_positions=None):

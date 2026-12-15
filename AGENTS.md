@@ -351,12 +351,39 @@
 - The control projects train-standardized neuron activity onto the unit-length
   all-ones vector and tunes a separate penalty on the same inner folds. Plot
   mean held-out R2 and paired differences with 16–84% ranges across splits.
+- The sign comparison zeros one sign of the recovered coefficients at a time,
+  keeping the full intercept and training scaler. Pool held-out squared
+  errors within each pseudobout before computing R2 on the covered bouts,
+  with equal bout weighting and the same speed variance for every model.
+- The rank comparison uses the same scoring for two disjoint groups of the
+  highest and lowest signed coefficients (default 300 units each), ranked
+  per fit with ties in saved neuron order.
 - The viewer shows all signed coefficients in standardized units or a selected
   rank range in detail. It shows equal-neuron mean PSTHs for the highlighted
   range and pins a single neuron's PSTHs on click. Use all pseudobouts in the
   selected condition, shared speed edges (default 0, 3, 6, infinity), the
   `coolwarm` palette and the selected decoder bin shaded. Keep the comparison
   and PSTHs in memory and retain the default comparison figure in the notebook.
+
+## Early-speed ridge mixture simulation
+
+- `05-early-speed-pseudopopulation/early_mean_speed_ridge_simulation.ipynb` compares
+  an explicitly selected saved population with synthetic speed-response mixtures.
+  Keep the saved neuron axis, pseudobout speeds, and the full extraction.
+  Smooth recorded counts across time and speed percentile, orient each template
+  by its baseline-corrected tuning in the sign reference window, reverse speed
+  ranks for negative templates, and use the pooled template for neutral responders.
+- Draw whole-window integer Poisson counts on a finer grid than the decoder.
+  Share shuffled gain trajectories among units from the same saved session
+  and calibrate independent whole-bout unit gains to remaining count variance.
+  Check expected and sampled baseline-corrected PSTHs and recorded/simulated
+  count summaries before decoding. The decoder uses its original binning and baseline. Reuse responder
+  sign assignments across conditions and gain permutations across mixtures.
+- Compare full ridge, top/bottom rank ablations, and a separately calibrated
+  sum of the known simulated negative responders. Greedily choose saved splits
+  that cover all pseudobouts and retune synthetic fits using the original inner
+  folds and alpha grid by default. Pool held-out squared errors by bout and
+  report how many bottom-ranked units truly have a negative sign.
 
 ## Equal-size neuron-type ridge follow-up
 
@@ -495,6 +522,9 @@ describe inspected data and should not be assumed to apply to every animal or se
 ## Working with the user
 
 - Prefer direct access such as `features[session][column]` over extra intermediate feature tables.
+- Focus on baseline-corrected activity in analyses and figures. When showing
+  raw activity, pair it with the baseline-corrected result. Use baseline
+  correction as the initial view in single-mode selectors.
 - Use red for tracking and black for playback, including mean lines and shaded bands.
 - When color identifies experience group, use teal (`#159F95`) for Naive and
   orange (`#FF7F2A`) for Experienced. Reuse `EXPERIENCE_COLORS` from

@@ -1,4 +1,4 @@
-"""Compare saved full ridge with an equal-weight decoder and inspect unit responses."""
+"""Compare ridge readouts on saved splits and inspect unit responses."""
 
 from html import escape
 
@@ -16,6 +16,7 @@ from pseudopopulation_ridge import _validate_inputs
 
 
 MODEL_KEY = ["condition", "mode", "bin_start_s", "repeat"]
+PREDICTION_MODELS = ("full", "equal_weight", "positive_only", "negative_only", "top_rank", "bottom_rank")
 MODE_NAMES = {"raw": "Raw", "baseline_subtracted": "Baseline-subtracted"}
 
 
@@ -36,8 +37,25 @@ def _equal_weight_alpha(x, y, folds, alphas, direction):
     return float(alphas[np.argmin(errors)])
 
 
-def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
-    """Fit the control on saved folds and recover full-model coefficients in z-score units."""
+def _pooled_held_out_r2(predictions, n_bouts_by_condition):
+    """Average squared errors within pseudobout before computing pooled R²."""
+    models = [model for model in PREDICTION_MODELS if model in predictions]
+    cell_key = MODEL_KEY[:-1] + ["bin_end_s"]
+    bout_key = cell_key + ROW_NAMES[1:] + ["speed_true"]
+    loss = predictions[models].sub(predictions["speed_true"], axis=0).pow(2)
+    bout_errors = pd.concat([predictions[bout_key], loss], axis=1).groupby(bout_key, sort=False).mean()
+    pooled = []
+    for cell, errors in bout_errors.groupby(level=cell_key, sort=False):
+        y = errors.index.get_level_values("speed_true").to_numpy()
+        variance = y.var()
+        scores = 1 - errors.mean() / variance if variance > 0 else pd.Series(np.nan, index=models)
+        pooled.append(dict(zip(cell_key, cell), **{f"{model}_r2": value for model, value in scores.items()},
+                           n_bouts_scored=len(y), n_bouts_total=int(n_bouts_by_condition.loc[cell[0]])))
+    return pd.DataFrame(pooled).set_index(MODEL_KEY[:-1]).sort_index()
+
+
+def compare_equal_weight_ridge(prepared, saved_run, *, rank_group_size=None, progress=None):
+    """Fit the control and evaluate restricted versions of the recovered full model."""
     settings = saved_run["settings"]
     if (not settings["standardize_neurons"] or not prepared["neuron_axis"].equals(saved_run["neuron_axis"])
             or prepared["settings"] != saved_run["preparation_settings"]):
@@ -49,6 +67,12 @@ def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
     full_scores = saved_run["scores"].query("fit_kind == 'real' and partition == 'test'")
     full_scores = full_scores.set_index(MODEL_KEY, verify_integrity=True)
     neuron_axis = prepared["neuron_axis"]
+    if rank_group_size is not None and (
+        isinstance(rank_group_size, (bool, np.bool_))
+        or not isinstance(rank_group_size, (int, np.integer))
+        or not 1 <= rank_group_size <= len(neuron_axis) // 2
+    ):
+        raise ValueError("Rank group size must be a positive integer allowing two disjoint groups.")
     direction = np.full(len(neuron_axis), 1 / np.sqrt(len(neuron_axis)))
     repeats = range(settings["n_repeats"])
     conditions = keys.get_level_values("condition").unique()
@@ -57,7 +81,7 @@ def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
     if len(full_scores) != len(expected_cells) or not expected_cells.isin(full_scores.index).all():
         raise ValueError("Saved real scores must cover every condition, mode, bin and split.")
     first = selected.xs(bins[0], level="bin_start_s")
-    weights, scores = [], []
+    weights, scores, predicted = [], [], []
     with threadpool_limits(limits=1):
         for condition in conditions:
             condition_keys = keys[keys.get_level_values("condition") == condition]
@@ -81,6 +105,7 @@ def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
                     raise ValueError("Saved train/test partitions or inner folds are incomplete.")
                 folds = [(validation_ids != fold, validation_ids == fold)
                          for fold in range(settings["inner_folds"])]
+                test_bouts = assignment.index[test].to_frame(index=False)
                 for (mode, start), data in activity.items():
                     cell = (condition, mode, start, repeat)
                     original = full_scores.loc[cell]
@@ -98,17 +123,37 @@ def compare_equal_weight_ridge(prepared, saved_run, *, progress=None):
                     summed_train = (z_train @ direction).reshape(-1, 1)
                     summed_test = (z_test @ direction).reshape(-1, 1)
                     control = Ridge(alpha=alpha, solver="cholesky").fit(summed_train, y_train)
-                    control_r2 = r2_score(y_test, control.predict(summed_test))
-                    weights.append(full.coef_)
-                    scores.append(dict(zip(MODEL_KEY, cell), bin_end_s=float(original.bin_end_s),
+                    control_pred = control.predict(summed_test)
+                    coef = full.coef_
+                    restricted = dict(
+                        positive_only=full.intercept_ + z_test @ np.maximum(coef, 0),
+                        negative_only=full.intercept_ + z_test @ np.minimum(coef, 0),
+                    )
+                    if rank_group_size is not None:
+                        order = np.argsort(-coef, kind="stable")
+                        top, bottom = order[:rank_group_size], order[-rank_group_size:]
+                        restricted["top_rank"] = full.intercept_ + z_test[:, top] @ coef[top]
+                        restricted["bottom_rank"] = full.intercept_ + z_test[:, bottom] @ coef[bottom]
+                    control_r2 = r2_score(y_test, control_pred)
+                    weights.append(coef)
+                    bin_end = float(original.bin_end_s)
+                    scores.append(dict(zip(MODEL_KEY, cell), bin_end_s=bin_end,
                                        full_r2=float(original.r2), equal_weight_r2=control_r2,
                                        r2_difference=float(original.r2) - control_r2,
-                                       full_alpha=float(original.alpha), equal_weight_alpha=alpha))
+                                       full_alpha=float(original.alpha), equal_weight_alpha=alpha,
+                                       n_positive=int((coef > 0).sum()), n_negative=int((coef < 0).sum()),
+                                       **{f"{name}_r2": r2_score(y_test, pred) for name, pred in restricted.items()}))
+                    predicted.append(test_bouts.assign(
+                        mode=mode, bin_start_s=start, bin_end_s=bin_end, repeat=repeat, speed_true=y_test,
+                        full=full_pred, equal_weight=control_pred, **restricted))
                 if progress is not None:
                     progress()
     scores = pd.DataFrame(scores).set_index(MODEL_KEY)
     coefficients = pd.DataFrame(np.stack(weights), index=scores.index, columns=neuron_axis.index)
-    return dict(scores=scores, weights=coefficients, neuron_axis=neuron_axis.copy())
+    held_out = pd.concat(predicted, ignore_index=True)
+    n_bouts = keys.get_level_values("condition").value_counts()
+    return dict(scores=scores, weights=coefficients, neuron_axis=neuron_axis.copy(), rank_group_size=rank_group_size,
+                held_out_predictions=held_out, pooled_r2=_pooled_held_out_r2(held_out, n_bouts))
 
 
 def plot_equal_weight_comparison(comparison):
@@ -142,6 +187,54 @@ def plot_equal_weight_comparison(comparison):
             score_ax.set(title=f"{CONDITIONS[condition].title()} · {MODE_NAMES[mode]}", ylabel="Held-out R²")
             score_ax.legend(loc="best")
             gap_ax.set(ylabel="Paired ΔR²\nFull − equal")
+    for ax in axes[-1]:
+        ax.set_xlabel("Time from movement onset (s)")
+    return fig
+
+
+def plot_ridge_weight_sign_comparison(comparison):
+    """Pooled held-out R² for full, positive-only and negative-only weights."""
+    return _plot_pooled_ridge_readouts(comparison, [
+        ("positive_only", "Positive weights only", "#157c67"),
+        ("negative_only", "Negative weights only", "#7056a2"),
+    ])
+
+
+def plot_ridge_weight_rank_comparison(comparison):
+    """Pooled held-out R² for the highest and lowest equally sized weight groups."""
+    size = comparison.get("rank_group_size")
+    if size is None:
+        raise ValueError("Run the comparison with a rank group size before plotting rank-restricted curves.")
+    return _plot_pooled_ridge_readouts(comparison, [
+        ("top_rank", f"Highest {size} weights", "#157c67"),
+        ("bottom_rank", f"Lowest {size} weights", "#7056a2"),
+    ])
+
+
+def _plot_pooled_ridge_readouts(comparison, restricted_readouts):
+    import matplotlib.pyplot as plt
+
+    scores = comparison["pooled_r2"].reset_index()
+    modes = scores["mode"].unique()
+    conditions = scores["condition"].unique()
+    fig, axes = plt.subplots(len(modes), len(conditions), figsize=(5.4 * len(conditions), 3.2 * len(modes)),
+                             squeeze=False, sharex=True, sharey=True, layout="constrained")
+    for row, mode in enumerate(modes):
+        for col, condition in enumerate(conditions):
+            ax = axes[row, col]
+            part = scores.loc[scores["mode"].eq(mode) & scores.condition.eq(condition)]
+            center = (part.bin_start_s + part.bin_end_s) / 2
+            for model, label, color in [
+                ("full", "Full ridge", {0: "red", 1: "black"}[condition]),
+                *restricted_readouts,
+            ]:
+                ax.plot(center, part[f"{model}_r2"], color=color, label=label)
+            ax.axhline(0, color=".75", linewidth=1, zorder=0)
+            ax.axvline(0, color=".75", linewidth=1, zorder=0)
+            ax.set_title(f"{CONDITIONS[condition].title()} · {MODE_NAMES[mode]}")
+            if col == 0:
+                ax.set_ylabel("Pooled held-out R²")
+    axes[0, 0].legend(loc="best")
     for ax in axes[-1]:
         ax.set_xlabel("Time from movement onset (s)")
     return fig
@@ -202,7 +295,8 @@ def make_ridge_weight_viewer(comparison, psths):
     repeats = np.sort(index.get_level_values("repeat").unique())
     ends = scores.reset_index().groupby("bin_start_s").bin_end_s.first()
     condition = widgets.Dropdown(description="Condition", options=[(CONDITIONS[c].title(), c) for c in conditions])
-    mode = widgets.Dropdown(description="Activity", options=[(MODE_NAMES[m], m) for m in modes])
+    mode = widgets.Dropdown(description="Activity", options=[(MODE_NAMES[m], m) for m in modes],
+                            value="baseline_subtracted" if "baseline_subtracted" in modes else modes[0])
     time_bin = widgets.SelectionSlider(description="Time bin", options=[
         (f"[{start:g}, {ends.loc[start]:g}) s", start) for start in starts],
         value=starts[starts < 0][-1] if (starts < 0).any() else starts[0], continuous_update=False)
