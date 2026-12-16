@@ -379,8 +379,7 @@
   Check expected and sampled baseline-corrected PSTHs and recorded/simulated
   count summaries before decoding. The decoder uses its original binning and baseline. Reuse responder
   sign assignments across conditions and gain permutations across mixtures.
-- Compare full ridge, top/bottom rank ablations, and a separately calibrated
-  sum of the known simulated negative responders. Greedily choose saved splits
+- Compare full ridge and top/bottom rank ablations. Greedily choose saved splits
   that cover all pseudobouts and retune synthetic fits using the original inner
   folds and alpha grid by default. Pool held-out squared errors by bout and
   report how many bottom-ranked units truly have a negative sign.

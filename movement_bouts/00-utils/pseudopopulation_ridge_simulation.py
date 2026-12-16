@@ -12,7 +12,7 @@ from pseudopopulation_ridge_statistics import _ridge_cv_fit
 from pseudopopulation_speed_response_templates import sample_response_counts
 
 
-READOUTS = ("full", "top_rank", "bottom_rank", "known_negative")
+READOUTS = ("full", "top_rank", "bottom_rank")
 
 
 def _covering_splits(assignments, keys, speed, inner_folds):
@@ -86,40 +86,31 @@ def _fit_fixed_penalties(x_train, x_test, speed, alphas):
 
 
 def _evaluate_rank_readouts(x, speed, splits, alphas, rank_size, true_negative=None, saved_alphas=None):
-    """Evaluate matched fixed-weight ablations and a truth-guided negative aggregate."""
+    """Evaluate matched fixed-weight ablations and bottom-rank recovery."""
     errors = np.zeros((*x.shape[:2], len(READOUTS)))
     n_test = np.zeros(len(speed), dtype=int)
     recovery = np.zeros(len(x))
-    has_oracle = true_negative is not None and true_negative.any()
-    if not has_oracle:
-        errors[:, :, -1] = np.nan
     for repeat, (train, test, inner) in splits.items():
         n_test[test] += 1
         y_train, y_test = speed[train], speed[test]
-        mean_y = y_train.mean()
         if saved_alphas is None:
             response = []
             for data in x:
                 x_train, x_test = data[train], data[test]
                 scaler, model, _ = _ridge_cv_fit(x_train, y_train, inner, alphas)
-                response.append((scaler.transform(x_train), scaler.transform(x_test), model.coef_, model.intercept_))
+                response.append((scaler.transform(x_test), model.coef_, model.intercept_))
         else:
-            response = zip(*_fit_fixed_penalties(x[:, train], x[:, test], y_train, saved_alphas[repeat]))
-        for i, (z_train, z_test, w, intercept) in enumerate(response):
+            _, test_activity, coefficients, intercepts = _fit_fixed_penalties(
+                x[:, train], x[:, test], y_train, saved_alphas[repeat])
+            response = zip(test_activity, coefficients, intercepts)
+        for i, (z_test, w, intercept) in enumerate(response):
             order = np.argsort(-w, kind="stable")
             top, bottom = order[:rank_size], order[-rank_size:]
             pred = [intercept + z_test @ w, intercept + z_test[:, top] @ w[top],
                     intercept + z_test[:, bottom] @ w[bottom]]
-            if has_oracle:
-                aggregate_train = z_train[:, true_negative].mean(axis=1)
-                aggregate_test = z_test[:, true_negative].mean(axis=1)
-                center = aggregate_train.mean()
-                centered = aggregate_train - center
-                sum_sq = centered @ centered
-                slope = centered @ (y_train - mean_y) / sum_sq if sum_sq > 0 else 0
-                pred.append(mean_y + (aggregate_test - center) * slope)
+            if true_negative is not None:
                 recovery[i] += true_negative[bottom].mean()
-            errors[i, test, :len(pred)] += (np.stack(pred, axis=1) - y_test[:, None]) ** 2
+            errors[i, test] += (np.stack(pred, axis=1) - y_test[:, None]) ** 2
     r2 = 1 - (errors / n_test[None, :, None]).mean(axis=1) / speed.var()
     curves = pd.DataFrame(r2, columns=[f"{readout}_r2" for readout in READOUTS])
     curves["negative_fraction_in_bottom"] = recovery / len(splits) if true_negative is not None else np.nan
@@ -218,7 +209,6 @@ def plot_ridge_mixture_simulation(result, *, condition):
         ("full", "Full ridge", {0: "red", 1: "black"}[condition], "-"),
         ("top_rank", f"Highest {size}", "#157c67", "-"),
         ("bottom_rank", f"Lowest {size}", "#7056a2", "-"),
-        ("known_negative", "Known-negative aggregate", "#99672c", "--"),
     ]
     for ax, name in zip(axes.flat, scenarios):
         part = curves.loc[curves.mixture.eq(name)]
@@ -244,5 +234,5 @@ def plot_ridge_mixture_simulation(result, *, condition):
             ax.set_xlabel("Time from movement onset (s)")
     fig.suptitle(f"{CONDITIONS[condition].title()} · {MODE_NAMES[result['activity_mode']]}")
     fig.supylabel("Pooled held-out R²")
-    fig.legend(*axes.flat[0].get_legend_handles_labels(), loc="outside lower center", ncols=4, frameon=False)
+    fig.legend(*axes.flat[0].get_legend_handles_labels(), loc="outside lower center", ncols=3, frameon=False)
     return fig
