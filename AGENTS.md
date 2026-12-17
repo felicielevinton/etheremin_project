@@ -1182,6 +1182,19 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   `experience_population_counts`, `experience_psth_summary`, composition and
   excluded-session tables. No additional recording/classification reads, fits or
   derived files; this section can run immediately after the initial averaging cell.
+- The following experience comparison shows ALL complete `QUANT_BIN_WIDTH_S`
+  intervals (default 100 ms) in the display window simultaneously; user explicitly
+  rejected a time selector. Within every bin, Naive is left/open and Experienced
+  right/filled, with one shared feature color and a short connecting segment for
+  each speed group. No segments connect different time bins. Horizontal offsets
+  are display-only: both endpoints summarize the same time interval. Tracking and
+  Playback use stacked panels with shared axes. Reuse unsmoothed cached
+  `binned_neuron_psths`, the original baseline and equal-unit weighting. Error bars
+  follow `SHOW_SEM`. `experience_binned_summary` retains cohort means/SEMs/coverage;
+  `experience_change_summary` retains both endpoints and Experienced-minus-Naive
+  `change_hz`, with missing values for absent cohorts. These are cohort comparisons,
+  not matched neurons or inferential tests. The figure and exact difference table
+  are embedded in the notebook; no additional I/O or derived files.
 
 ## Overall movement-bout characterisation
 

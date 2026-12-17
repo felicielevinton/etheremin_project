@@ -14,6 +14,8 @@ import pandas as pd
 
 NOTEBOOK = json.loads((Path(__file__).resolve().parents[1] / '03-pooled-bouts-analyses' / 'early_speed_population_psth.ipynb').read_text(encoding='utf-8'))
 SOURCES = [''.join(c['source']) for c in NOTEBOOK['cells'] if c['cell_type'] == 'code']
+SOURCES_BY_ID = {cell['id']: ''.join(cell['source']) for cell in NOTEBOOK['cells']
+                 if cell['cell_type'] == 'code'}
 
 
 class SpeedPopulationPsthTests(unittest.TestCase):
@@ -200,8 +202,8 @@ class SpeedPopulationPsthTests(unittest.TestCase):
         )
         with patch('pickle.load') as recording_read, patch('pandas.read_pickle') as table_read, \
                 patch('matplotlib.pyplot.show'), contextlib.redirect_stdout(io.StringIO()):
-            exec(SOURCES[-2], scope)
-            exec(SOURCES[-1], scope)
+            exec(SOURCES_BY_ID['experience-membership'], scope)
+            exec(SOURCES_BY_ID['experience-psth'], scope)
             recording_read.assert_not_called()
             table_read.assert_not_called()
         counts = scope['experience_population_counts']
@@ -227,14 +229,52 @@ class SpeedPopulationPsthTests(unittest.TestCase):
         self.assertTrue(axes[0, 0].get_shared_y_axes().joined(axes[0, 0], axes[1, 1]))
         np.testing.assert_allclose(axes[0, 0].lines[1].get_color(), axes[1, 1].lines[1].get_color())
         scope['plt'].close('all')
+        # Count-based bins deliberately differ from the smoothed/native traces.
+        scope.update(
+            binned_neuron_psths={key: value * [1, 2] for key, value in cached.items()},
+            quant_edges=np.array([-.1, 0, .1]), quant_centers=centers,
+            quant_settings=dict(bin_width_s=.1, baseline_window_s=(-1., -.7)),
+        )
+        with patch('pickle.load') as recording_read, patch('pandas.read_pickle') as table_read, \
+                patch('matplotlib.pyplot.show'), contextlib.redirect_stdout(io.StringIO()):
+            exec(SOURCES_BY_ID['experience-binned-summary'], scope)
+            exec(SOURCES_BY_ID['experience-all-bin-pairs'], scope)
+            recording_read.assert_not_called()
+            table_read.assert_not_called()
+        changes = scope['experience_change_summary']
+        tracking = changes.query('condition == 0 and speed_group == 1').sort_values('bin_start_s')
+        np.testing.assert_allclose(tracking['naive_mean_rate'], [3, 6])
+        np.testing.assert_allclose(tracking['experienced_mean_rate'], [8, 16])
+        np.testing.assert_allclose(tracking['change_hz'], [5, 10])
+        self.assertTrue(changes.query('speed_group == 0')['change_hz'].isna().all())
+        np.testing.assert_allclose(tracking['experienced_sem_rate'], [1, 2])
+        self.assertTrue((tracking['naive_n_units'] == 3).all())
+        self.assertTrue((tracking['experienced_n_bouts'] == 9).all())
+        pair_axes = scope['axes_experience_pairs']
+        self.assertTrue(pair_axes[0].get_shared_y_axes().joined(pair_axes[0], pair_axes[1]))
+        segments = [line for line in pair_axes[0].lines
+                    if line.get_alpha() == .85 and np.isfinite(line.get_ydata()).all()]
+        self.assertEqual(len(segments), 2)
+        for line, time, values in zip(segments, centers, ([3, 8], [6, 16])):
+            np.testing.assert_allclose(line.get_xdata(), [time - .022, time + .022])
+            np.testing.assert_allclose(line.get_ydata(), values)
+        scope['plt'].close('all')
+        # Only complete count bins are shown, even if the display cuts a bin.
+        scope['DISPLAY_WINDOW_S'] = (-.075, .1)
+        exec(SOURCES_BY_ID['experience-binned-summary'], scope)
+        self.assertEqual(set(scope['experience_change_summary']['bin_start_s']), {0})
         # A session subset with no experienced units must still render both rows.
         scope['indices'] = pd.Index([10, 20, 50, 60])
         with contextlib.redirect_stdout(io.StringIO()), patch('matplotlib.pyplot.show'):
-            exec(SOURCES[-2], scope)
-            exec(SOURCES[-1], scope)
+            exec(SOURCES_BY_ID['experience-membership'], scope)
+            exec(SOURCES_BY_ID['experience-psth'], scope)
+            exec(SOURCES_BY_ID['experience-binned-summary'], scope)
+            exec(SOURCES_BY_ID['experience-all-bin-pairs'], scope)
         empty_counts = scope['experience_population_counts'].loc['Experienced']
         self.assertTrue((empty_counts == 0).all().all())
         self.assertTrue(scope['axes_experience'][1, 0].texts)
+        self.assertTrue(scope['experience_change_summary']['experienced_mean_rate'].isna().all())
+        self.assertTrue(scope['experience_change_summary']['change_hz'].isna().all())
         scope['plt'].close('all')
 
     def test_peak_latency_plots_and_selector(self):
