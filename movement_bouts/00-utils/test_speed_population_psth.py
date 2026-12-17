@@ -165,6 +165,78 @@ class SpeedPopulationPsthTests(unittest.TestCase):
     def test_peak_speed_plots_and_selector(self):
         self.test_population_weights_neurons_equally_and_reports_neural_bounds('peak_speed')
 
+    def test_experience_split_uses_source_sessions_and_cached_equal_unit_means(self):
+        # Include both cohort boundaries, later sessions, noncontiguous saved IDs,
+        # and unequal unit counts. ID suffixes deliberately disagree with metadata.
+        scope = {}
+        exec(SOURCES[0], scope)
+        indices = pd.Index([10, 20, 30, 40, 50, 60])
+        sessions = pd.DataFrame({
+            'session': [0, 5, 6, 11, 12, 15],
+            'animal': ['sample'] * 6, 'headstage': [0] * 6,
+        }, index=indices)
+        unit_index = pd.MultiIndex.from_tuples([
+            (10, 'SESSION_99_a'), (10, 'SESSION_99_b'), (20, 'SESSION_99_c'),
+            (30, 'SESSION_00_d'), (40, 'SESSION_00_e'),
+            (50, 'SESSION_00_f'), (60, 'SESSION_00_g'),
+        ], names=['idx', 'neuron_id'])
+        centers = np.array([-.05, .05])
+        table = pd.DataFrame(np.repeat(np.array([1, 3, 5, 7, 9, 100, 200])[:, None], 2, axis=1),
+                             index=unit_index, columns=centers)
+        cached = {(condition, group): table.copy() if group == 1 else table.iloc[:0].copy()
+                  for condition in (0, 1) for group in range(2)}
+        session_counts = pd.DataFrame([
+            dict(idx=idx, condition=condition, speed_group=group,
+                 n_bouts=(row + 2) if group == 1 else 0,
+                 n_excluded=int(group == 0 and idx in (10, 30)))
+            for row, idx in enumerate(indices) for condition in (0, 1) for group in range(2)
+        ])
+        scope.update(
+            session_info=sessions, indices=indices, recorded_units=unit_index,
+            session_counts=session_counts, speed_population_psths=cached,
+            centers=centers, speed_labels=['0-1', '>=1'], feature_label='Early mean speed',
+            DISPLAY_WINDOW_S=(-.1, .1), display=lambda *args: None,
+            settings=dict(baseline_window_s=(-1., -.7), smoothing_sigma_s=.01),
+        )
+        with patch('pickle.load') as recording_read, patch('pandas.read_pickle') as table_read, \
+                patch('matplotlib.pyplot.show'), contextlib.redirect_stdout(io.StringIO()):
+            exec(SOURCES[-2], scope)
+            exec(SOURCES[-1], scope)
+            recording_read.assert_not_called()
+            table_read.assert_not_called()
+        counts = scope['experience_population_counts']
+        self.assertEqual(counts.loc[('Naive', 0, 1)].to_dict(),
+                         dict(n_units=3, n_bouts=5, n_sessions=2, n_excluded=0))
+        self.assertEqual(counts.loc[('Experienced', 0, 1)].to_dict(),
+                         dict(n_units=2, n_bouts=9, n_sessions=2, n_excluded=0))
+        self.assertEqual(counts.loc[('Naive', 0, 0), 'n_excluded'], 1)
+        self.assertEqual(counts.loc[('Experienced', 0, 0), 'n_excluded'], 1)
+        self.assertEqual(scope['experience_excluded_sessions'].index.tolist(), [50, 60])
+        self.assertEqual(scope['experience_population_psths'][('Naive', 0, 1)].index.tolist(),
+                         unit_index[:3].tolist())
+        summary = scope['experience_psth_summary'].query('condition == 0 and speed_group == 1')
+        naive = summary.loc[summary['experience'].eq('Naive')].iloc[0]
+        experienced = summary.loc[summary['experience'].eq('Experienced')].iloc[0]
+        self.assertEqual(naive['mean_rate'], 3.)
+        self.assertAlmostEqual(naive['sem_rate'], 2 / np.sqrt(3))
+        self.assertEqual(experienced['mean_rate'], 8.)
+        self.assertEqual(experienced['sem_rate'], 1.)
+        self.assertTrue(scope['experience_psth_summary'].query('speed_group == 0')['mean_rate'].isna().all())
+        axes = scope['axes_experience']
+        self.assertEqual(axes.shape, (2, 2))
+        self.assertTrue(axes[0, 0].get_shared_y_axes().joined(axes[0, 0], axes[1, 1]))
+        np.testing.assert_allclose(axes[0, 0].lines[1].get_color(), axes[1, 1].lines[1].get_color())
+        scope['plt'].close('all')
+        # A session subset with no experienced units must still render both rows.
+        scope['indices'] = pd.Index([10, 20, 50, 60])
+        with contextlib.redirect_stdout(io.StringIO()), patch('matplotlib.pyplot.show'):
+            exec(SOURCES[-2], scope)
+            exec(SOURCES[-1], scope)
+        empty_counts = scope['experience_population_counts'].loc['Experienced']
+        self.assertTrue((empty_counts == 0).all().all())
+        self.assertTrue(scope['axes_experience'][1, 0].texts)
+        scope['plt'].close('all')
+
     def test_peak_latency_plots_and_selector(self):
         self.test_population_weights_neurons_equally_and_reports_neural_bounds('peak_speed_latency_s')
 

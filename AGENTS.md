@@ -1170,6 +1170,19 @@ Freq_position, Speed_bin, Acc_x_signed, Acc_x, Acc_sound
   Type populations are not count- or session-matched. No additional recordings
   or derived files are loaded/saved when replotting these cached type traces.
 
+- The final experience section in `03-pooled-bouts-analyses/early_speed_population_psth.ipynb`
+  reuses cached real-bout unit PSTHs: Naive source sessions 0-5 versus Experienced
+  6-11 within each animal/headstage collection. Use `session_info.session`, never
+  neuron-ID suffixes. `SESSION_INDICES` still limits scope; later sessions are
+  excluded and listed. This display uses all available neurons/all types without
+  the ridge analysis's count matching. Experience rows x condition columns share
+  speed edges/colors and axes, baseline and smoothing; color continues to encode
+  the selected movement feature. Each neuron's own real-bout features determine
+  groups, with equal-neuron means/SEM. Retain `experience_population_psths`,
+  `experience_population_counts`, `experience_psth_summary`, composition and
+  excluded-session tables. No additional recording/classification reads, fits or
+  derived files; this section can run immediately after the initial averaging cell.
+
 ## Overall movement-bout characterisation
 
 - `movement_bouts/01-quantifying-movement-bouts/movement_bout_characterisation.ipynb` independently reads saved
